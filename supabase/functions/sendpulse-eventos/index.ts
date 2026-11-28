@@ -3,7 +3,7 @@
 // en agente_eventos para verlo en vivo en el CRM. Autenticación: ?k=<token> contra secretos_internos.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { normalizar, eventosDelBody, claveTelefono } from './eventos.ts'
+import { normalizar, eventosDelBody, claveTelefono, leadDesdeEvento } from './eventos.ts'
 
 const json = (payload: unknown, status: number) =>
   new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
@@ -26,6 +26,7 @@ Deno.serve(async (req) => {
   try { body = await req.json() } catch { return json({ error: 'JSON inválido' }, 400) }
 
   const filas = []
+  const creados = new Map<string, string>()
   for (const ev of eventosDelBody(body)) {
     const e = normalizar(ev)
     // Un mensaje que mandó un vendedor desde el CRM ya quedó guardado (autor humano) por enviar-mensaje:
@@ -44,6 +45,16 @@ Deno.serve(async (req) => {
       const clave = claveTelefono(e.telefono)
       const { data } = await db.from('leads').select('id, telefono').ilike('telefono', `%${clave.slice(-6)}%`).order('created_at', { ascending: false }).limit(30)
       leadId = (data ?? []).find((l) => l.telefono && claveTelefono(l.telefono) === clave)?.id ?? null
+    }
+    if (!leadId && e.contact_id && creados.has(e.contact_id)) leadId = creados.get(e.contact_id) ?? null
+    // Primera vez que escribe: se carga el lead al toque, sin esperar a que el bot junte los datos.
+    if (!leadId) {
+      const nuevo = leadDesdeEvento(e)
+      if (nuevo) {
+        const { data: lead, error } = await db.from('leads').insert(nuevo).select('id').single()
+        if (error) console.error('No se pudo crear el lead', error.message)
+        else { leadId = lead.id; creados.set(e.contact_id!, lead.id) }
+      }
     }
     // El raw queda para revisar formatos nuevos; se recorta para no inflar la tabla.
     const raw = JSON.stringify(ev)

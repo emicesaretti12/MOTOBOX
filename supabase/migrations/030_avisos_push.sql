@@ -47,8 +47,12 @@ declare
   v_url text;
   v_token text;
 begin
-  if new.caliente_at is null or new.caliente_atendido_at is not null or new.duplicado_de is not null
+  if new.caliente_atendido_at is not null or new.duplicado_de is not null
      or new.estado in ('venta_cerrada', 'perdido') then
+    return null;
+  end if;
+  -- Todo lead nuevo avisa; después, solo cuando se vuelve listo para comprar o cambia de vendedor.
+  if tg_op = 'UPDATE' and (new.caliente_at is null and old.vendedor_asignado is not distinct from new.vendedor_asignado) then
     return null;
   end if;
   if tg_op = 'UPDATE' and old.caliente_at is not distinct from new.caliente_at

@@ -127,3 +127,24 @@ export function eventosDelBody(body: unknown): Record<string, unknown>[] {
   if (body && typeof body === 'object') return [body as Record<string, unknown>]
   return []
 }
+
+// Lead que se carga apenas alguien escribe (pedido del dueño: no filtrar, cargar todo y que el vendedor les hable).
+// Después, cuando el bot junta más datos, el webhook del bot completa este mismo lead (lo busca por contact_id).
+export function leadDesdeEvento(e: Evento) {
+  if (e.tipo !== 'mensaje_entrante' || !e.contact_id) return null
+  const origen = e.canal === 'whatsapp' || e.canal === 'instagram' ? e.canal : null
+  if (!origen) return null
+  const nombre = (e.nombre ?? '').trim()
+  const telefono = e.telefono && claveTelefono(e.telefono).length >= 8 ? e.telefono : null
+  const primero = (e.texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)
+  const anuncio = e.anuncio_titulo ? ` (anuncio: ${e.anuncio_titulo})` : e.anuncio_id ? ' (desde un anuncio)' : ''
+  return {
+    nombre: nombre || `Sin nombre (${origen})`,
+    telefono,
+    origen,
+    estado: 'nuevo',
+    prioridad: 'alta',
+    sendpulse_contact_id: e.contact_id,
+    notas: `Escribió por ${origen === 'whatsapp' ? 'WhatsApp' : 'Instagram'}${anuncio}${primero ? `: "${primero}"` : ''}`,
+  }
+}
