@@ -31,13 +31,21 @@ export function esCaliente(l) {
   return !!l.caliente_at || ['contado', 'tarjeta', 'anticipo_cuotas'].includes(l.forma_pago) || l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado'
 }
 
+// Lead nuevo que nadie contactó todavía (últimos 14 días): va directo a "Listos para comprar",
+// sin importar el puntaje, para que el vendedor le hable cuanto antes.
+export function sinContactar(l, ahora = new Date()) {
+  const creado = ms(l.created_at)
+  return l.estado === 'nuevo' && !l.duplicado_de && !l.ultimo_contacto_at && !(l.contacto_intentos > 0) && !l.caliente_atendido_at
+    && (creado == null || new Date(ahora).getTime() - creado < 14 * DIA)
+}
+
 // Arma la cola. Cada lead aparece una sola vez, en el grupo de mayor prioridad que le toque.
 export function colaDeHoy(leads, ahora = new Date()) {
   const t = new Date(ahora).getTime()
   const hoy0 = inicioDelDia(ahora)
   const finHoy = hoy0 + DIA
-  // Solo prioridad alta: la base marca así a todo lead listo para comprar (migración 025).
-  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && l.prioridad === 'alta')
+  // Prioridad alta (la base marca así a todo lead listo para comprar) y todo lead nuevo sin contactar.
+  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (l.prioridad === 'alta' || sinContactar(l, ahora)))
   const pospuesto = (l) => ms(l.proximo_contacto_at) != null && ms(l.proximo_contacto_at) >= finHoy
   const usados = new Set()
   const tomar = (filtro, orden) => {
@@ -53,7 +61,7 @@ export function colaDeHoy(leads, ahora = new Date()) {
     (r) => r.sort((a, b) => ms(a.fecha_agenda) - ms(b.fecha_agenda)),
   )
   const calientes = tomar(
-    (l) => l.caliente_at && !l.caliente_atendido_at && l.estado !== 'en_negociacion' && t - ms(l.caliente_at) < 14 * DIA && !pospuesto(l),
+    (l) => ((l.caliente_at && !l.caliente_atendido_at && l.estado !== 'en_negociacion' && t - ms(l.caliente_at) < 14 * DIA) || sinContactar(l, ahora)) && !pospuesto(l),
     ordenarCalientes,
   )
   const aprobados = tomar(
@@ -74,7 +82,7 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta o anticipo, o pidieron un asesor. Nadie los contactó todavía.', leads: calientes },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Todos los que entraron y nadie contactó todavía. Arriba los que pagan de contado, con tarjeta o anticipo.', leads: calientes },
     { clave: 'aprobados', titulo: 'Crédito aprobado', ayuda: 'Ya pueden sacar la moto en cuotas y nadie los contactó.', leads: aprobados },
     { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles de nuevo hoy.', leads: volver },
     { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Interesados que ya contactaste y llevan más de 2 días sin novedades.', leads: enfriando },
