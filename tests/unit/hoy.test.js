@@ -29,16 +29,18 @@ describe('cola de hoy', () => {
     const volver = L({ estado: 'contactado', proximo_contacto_at: hace(1) })
     const frio = L({ estado: 'contactado', forma_pago: 'tarjeta', caliente_at: hace(100), caliente_atendido_at: hace(80) })
     expect(claves([frio, volver, aprobado, caliente, cita])).toEqual({
-      citas: [cita.id], calientes: [caliente.id], aprobados: [aprobado.id], volver: [volver.id], enfriando: [frio.id],
+      citas: [cita.id], calientes: [caliente.id, aprobado.id], volver: [volver.id], enfriando: [frio.id],
     })
   })
 
-  it('solo entran leads de prioridad alta', () => {
+  it('entran los de prioridad alta y todos los nuevos sin contactar', () => {
     const alta = L({ forma_pago: 'contado', caliente_at: hace(5) })
     const media = L({ prioridad: 'media', estado: 'contactado', proximo_contacto_at: hace(1) })
     const baja = L({ prioridad: 'baja', fecha_agenda: en(1) })
     const sin = L({ prioridad: null, estado: 'contactado', proximo_contacto_at: hace(1) })
-    expect(claves([alta, media, baja, sin])).toEqual({ calientes: [alta.id] })
+    const nuevoMedia = L({ prioridad: 'media', created_at: hace(3) })
+    const contactadoMedia = L({ prioridad: 'media', ultimo_contacto_at: hace(2) })
+    expect(claves([alta, media, baja, sin, nuevoMedia, contactadoMedia])).toEqual({ citas: [baja.id], calientes: [alta.id, nuevoMedia.id] })
   })
 
   it('un lead de prioridad alta contactado y sin novedades figura como enfriándose', () => {
@@ -77,7 +79,7 @@ describe('cola de hoy', () => {
   it('calientes: contado primero; los de más de 14 días ya no entran', () => {
     const tarjeta = L({ forma_pago: 'tarjeta', caliente_at: hace(1) })
     const contado = L({ forma_pago: 'contado', caliente_at: hace(30) })
-    const viejo = L({ forma_pago: 'contado', caliente_at: hace(24 * 15) })
+    const viejo = L({ forma_pago: 'contado', caliente_at: hace(24 * 15), created_at: hace(24 * 15) })
     expect(claves([tarjeta, contado, viejo]).calientes).toEqual([contado.id, tarjeta.id])
   })
 

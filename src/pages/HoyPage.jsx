@@ -121,7 +121,7 @@ export default function HoyPage() {
       let q = supabase.from('leads').select(CAMPOS)
         .in('estado', ['nuevo', 'contactado', 'en_negociacion'])
         .is('duplicado_de', null)
-        .eq('prioridad', 'alta')
+        .or('prioridad.eq.alta,estado.eq.nuevo')
         .order('id')
       if (!isAdmin) q = q.eq('vendedor_asignado', profile.id)
       return q

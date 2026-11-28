@@ -5,11 +5,12 @@ import { telefonoWhatsApp } from '../../supabase/functions/seguimiento-auto/logi
 const ORDEN_PAGO = { contado: 0, tarjeta: 1, anticipo_cuotas: 2 }
 export function prioridadCaliente(l) {
   if (l.forma_pago in ORDEN_PAGO) return ORDEN_PAGO[l.forma_pago]
-  if (l.bcra_resultado === 'apto') return 3
+  if (l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado') return 3
   return 4
 }
 export function ordenarCalientes(leads) {
-  return [...leads].sort((a, b) => prioridadCaliente(a) - prioridadCaliente(b) || new Date(b.caliente_at) - new Date(a.caliente_at))
+  const fecha = (l) => new Date(l.caliente_at || l.created_at || 0)
+  return [...leads].sort((a, b) => prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
 }
 
 function primerNombre(n) {

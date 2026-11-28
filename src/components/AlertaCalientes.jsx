@@ -40,14 +40,16 @@ export default function AlertaCalientes() {
   useEffect(() => {
     if (!profile?.id) return
     let activo = true
+    const desde = () => new Date(Date.now() - HORAS * 36e5).toISOString()
     async function cargar() {
       let q = supabase.from('leads')
-        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, bcra_resultado, caliente_at, caliente_motivo, estado, origen, vendedor:profiles!vendedor_asignado(full_name)')
-        .gte('caliente_at', new Date(Date.now() - HORAS * 36e5).toISOString())
+        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, bcra_resultado, caliente_at, caliente_motivo, estado, origen, created_at, vendedor:profiles!vendedor_asignado(full_name)')
+        // Listos para comprar + todo lead nuevo que nadie contactó todavía.
+        .or(`caliente_at.gte.${desde()},and(estado.eq.nuevo,created_at.gte.${desde()},ultimo_contacto_at.is.null)`)
         .in('estado', ['nuevo', 'contactado'])
         .is('caliente_atendido_at', null)
         .is('duplicado_de', null)
-        .order('caliente_at', { ascending: false })
+        .order('created_at', { ascending: false })
         .limit(200)
       if (!isAdmin) q = q.eq('vendedor_asignado', profile.id)
       const { data } = await q
