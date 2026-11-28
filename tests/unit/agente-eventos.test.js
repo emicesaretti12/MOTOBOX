@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizar, eventosDelBody, textoDe, anuncioDe } from '../../supabase/functions/sendpulse-eventos/eventos.ts'
+import { normalizar, eventosDelBody, textoDe, anuncioDe, leadDesdeEvento } from '../../supabase/functions/sendpulse-eventos/eventos.ts'
 
 describe('eventos del webhook de SendPulse', () => {
   it('mensaje entrante de WhatsApp', () => {
@@ -51,5 +51,26 @@ describe('eventos del webhook de SendPulse', () => {
 
   it('un post orgánico no es un anuncio', () => {
     expect(anuncioDe({ referral: { source_id: '99', source_type: 'post' } }).anuncio_id).toBe(null)
+  })
+})
+
+describe('lead apenas escribe', () => {
+  const base = { canal: 'whatsapp', tipo: 'mensaje_entrante', autor: 'cliente', contact_id: 'c1', telefono: '5493511234567', nombre: 'Juan', texto: 'Hola, precio de la wave?', anuncio_id: null, anuncio_titulo: 'Motos 110', ctwa_clid: null }
+  it('arma el lead con lo que hay', () => {
+    expect(leadDesdeEvento(base)).toEqual({
+      nombre: 'Juan', telefono: '5493511234567', origen: 'whatsapp', estado: 'nuevo', prioridad: 'alta', sendpulse_contact_id: 'c1',
+      notas: 'Escribió por WhatsApp (anuncio: Motos 110): "Hola, precio de la wave?"',
+    })
+  })
+  it('instagram sin nombre ni teléfono', () => {
+    const l = leadDesdeEvento({ ...base, canal: 'instagram', nombre: null, telefono: null, anuncio_titulo: null, texto: null })
+    expect(l.nombre).toBe('Sin nombre (instagram)')
+    expect(l.telefono).toBe(null)
+    expect(l.notas).toBe('Escribió por Instagram')
+  })
+  it('no crea nada con mensajes salientes o sin contacto', () => {
+    expect(leadDesdeEvento({ ...base, tipo: 'mensaje_saliente' })).toBe(null)
+    expect(leadDesdeEvento({ ...base, contact_id: null })).toBe(null)
+    expect(leadDesdeEvento({ ...base, canal: null })).toBe(null)
   })
 })

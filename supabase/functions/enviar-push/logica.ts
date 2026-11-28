@@ -7,6 +7,7 @@ export type LeadAviso = {
   forma_pago?: string | null
   caliente_motivo?: string | null
   bcra_resultado?: string | null
+  origen?: string | null
 }
 
 const PAGO: Record<string, string> = {
@@ -23,9 +24,10 @@ export function textoAviso(l: LeadAviso) {
   if (l.caliente_motivo === 'asesor') que = 'pidió hablar con un asesor'
   else if (l.forma_pago && PAGO[l.forma_pago]) que = `quiere comprar ${PAGO[l.forma_pago]}`
   else if (l.bcra_resultado === 'apto') que = 'tiene el crédito aprobado'
-  else que = 'está listo para comprar'
+  else que = l.origen === 'whatsapp' ? 'te escribió por WhatsApp' : l.origen === 'instagram' ? 'te escribió por Instagram' : 'entró como lead nuevo'
+  const caliente = l.caliente_motivo === 'asesor' || !!(l.forma_pago && PAGO[l.forma_pago]) || l.bcra_resultado === 'apto'
   return {
-    title: '🔥 Lead listo para comprar',
+    title: caliente ? '🔥 Lead listo para comprar' : '🏍️ Lead nuevo',
     body: `${quien} ${que}${moto && !/^\d+$/.test(moto) ? ` · ${moto}` : ''}. Escribile ahora.`,
     url: `/leads/${l.id}`,
     tag: `lead-${l.id}`,

@@ -3,7 +3,8 @@
 // Manda una notificación al celular/compu del vendedor asignado (o a los admins), aunque tengan el CRM cerrado.
 //
 // Autenticación: header x-push-secret, comparado con secretos_internos.push_token. verify_jwt = false.
-// Variables de entorno: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...).
+// Claves VAPID: la pública en crm_config.push_vapid_publica y la privada en secretos_internos.vapid_privada
+// (tabla que solo lee el servidor).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import webpush from 'npm:web-push@3.6.7'
@@ -11,7 +12,19 @@ import { textoAviso, destinatarios } from './logica.ts'
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
-webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:admin@motoboxcordoba.online', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
+let vapidListo = false
+async function prepararVapid() {
+  if (vapidListo) return true
+  const [{ data: pub }, { data: priv }] = await Promise.all([
+    db.from('crm_config').select('valor').eq('clave', 'push_vapid_publica').maybeSingle(),
+    db.from('secretos_internos').select('valor').eq('clave', 'vapid_privada').maybeSingle(),
+  ])
+  const publica = typeof pub?.valor === 'string' ? pub.valor : ''
+  if (!publica || !priv?.valor) return false
+  webpush.setVapidDetails('mailto:admin@motoboxcordoba.online', publica, priv.valor)
+  vapidListo = true
+  return true
+}
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { 'Content-Type': 'application/json' } })
 
@@ -21,11 +34,13 @@ Deno.serve(async (req) => {
   const { data: token } = await db.from('secretos_internos').select('valor').eq('clave', 'push_token').maybeSingle()
   if (!secreto || !token?.valor || secreto !== token.valor) return json({ error: 'No autorizado' }, 401)
 
+  if (!(await prepararVapid())) return json({ error: 'Faltan las claves de los avisos' }, 500)
+
   let body: Record<string, unknown>
   try { body = await req.json() } catch { return json({ error: 'Pedido inválido' }, 400) }
 
   const { data: lead } = await db.from('leads')
-    .select('id, nombre, modelo_interes, forma_pago, caliente_motivo, bcra_resultado, vendedor_asignado, caliente_atendido_at')
+    .select('id, nombre, modelo_interes, forma_pago, caliente_motivo, bcra_resultado, origen, vendedor_asignado, caliente_atendido_at')
     .eq('id', String(body.lead_id ?? '')).maybeSingle()
   if (!lead || lead.caliente_atendido_at) return json({ ok: true, enviados: 0 })
 
