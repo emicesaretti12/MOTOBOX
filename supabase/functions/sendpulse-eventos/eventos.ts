@@ -128,12 +128,37 @@ export function eventosDelBody(body: unknown): Record<string, unknown>[] {
   return []
 }
 
-// Lead que se carga apenas alguien escribe (pedido del dueño: no filtrar, cargar todo y que el vendedor les hable).
+// Mensajes que no son una consulta de compra: menciones o respuestas a historias, comentarios a un post
+// (el sorteo), consultas por entradas del campeonato, saludos sueltos, emojis, fotos o videos sin texto.
+export function esRespuestaAPublicacion(ev: Record<string, unknown>): boolean {
+  const s = JSON.stringify(ev.info ?? {})
+  if (/"type"\s*:\s*"(story_mention|story_reply|share|ig_reel|reel)"/.test(s) || /"story"\s*:\s*\{/.test(s)) return true
+  const media = (((ev.info as Record<string, unknown>)?.message as Record<string, unknown>)?.channel_data as Record<string, unknown>)?.media as Record<string, unknown> | null
+  return !!(media && media.id)
+}
+
+const NO_ES_CONSULTA = /\b(entradas?|campeonato|ccv|aut[oó]dromo|cabalen|sorteo|historia|particip(o|ar|ando)|story)\b/i
+const SALUDO = /^(hola+|holis|buenas+|buen(os|as)? (d[ií]as?|tardes?|noches?)|hey|que tal|qu[eé] onda|como (estas|andan|va)|gracias)[\s!.,¡¿?]*$/i
+
+export function pareceConsulta(e: Evento, respuestaAPublicacion = false): boolean {
+  const t = (e.texto ?? '').trim()
+  const limpio = t.replace(/@[\w.]+/g, '').replace(/\[(Imagen|Video|Audio|Sticker|Documento|Ubicación)\]/g, '')
+    .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]/gu, '').replace(/[\s!.,¡¿?…]+/g, ' ').trim()
+  if (!limpio) return false // vacío, solo emojis, menciones o adjuntos
+  if (NO_ES_CONSULTA.test(t)) return false
+  // Un "Hola" suelto se carga recién cuando diga qué busca, salvo que venga de un anuncio.
+  if (SALUDO.test(limpio) && !e.anuncio_id && !e.ctwa_clid) return false
+  if (respuestaAPublicacion && !/(precio|cuota|financ|contado|tarjeta|moto|keller|honda|wave|crono|stratus|dni|cu[aá]nto|sale|valor)/i.test(t)) return false
+  return true
+}
+
+// Lead que se carga apenas alguien hace una consulta (sin esperar a que el bot junte los datos).
 // Después, cuando el bot junta más datos, el webhook del bot completa este mismo lead (lo busca por contact_id).
-export function leadDesdeEvento(e: Evento) {
+export function leadDesdeEvento(e: Evento, respuestaAPublicacion = false) {
   if (e.tipo !== 'mensaje_entrante' || !e.contact_id) return null
   const origen = e.canal === 'whatsapp' || e.canal === 'instagram' ? e.canal : null
   if (!origen) return null
+  if (!pareceConsulta(e, respuestaAPublicacion)) return null
   const nombre = (e.nombre ?? '').trim()
   const telefono = e.telefono && claveTelefono(e.telefono).length >= 8 ? e.telefono : null
   const primero = (e.texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)

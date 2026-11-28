@@ -3,7 +3,7 @@
 // en agente_eventos para verlo en vivo en el CRM. Autenticación: ?k=<token> contra secretos_internos.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { normalizar, eventosDelBody, claveTelefono, leadDesdeEvento } from './eventos.ts'
+import { normalizar, eventosDelBody, claveTelefono, leadDesdeEvento, esRespuestaAPublicacion } from './eventos.ts'
 
 const json = (payload: unknown, status: number) =>
   new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
@@ -47,9 +47,9 @@ Deno.serve(async (req) => {
       leadId = (data ?? []).find((l) => l.telefono && claveTelefono(l.telefono) === clave)?.id ?? null
     }
     if (!leadId && e.contact_id && creados.has(e.contact_id)) leadId = creados.get(e.contact_id) ?? null
-    // Primera vez que escribe: se carga el lead al toque, sin esperar a que el bot junte los datos.
+    // Primera consulta real: se carga el lead al toque, sin esperar a que el bot junte los datos.
     if (!leadId) {
-      const nuevo = leadDesdeEvento(e)
+      const nuevo = leadDesdeEvento(e, esRespuestaAPublicacion(ev))
       if (nuevo) {
         const { data: lead, error } = await db.from('leads').insert(nuevo).select('id').single()
         if (error) console.error('No se pudo crear el lead', error.message)

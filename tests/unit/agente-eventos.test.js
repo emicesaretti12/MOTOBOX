@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizar, eventosDelBody, textoDe, anuncioDe, leadDesdeEvento } from '../../supabase/functions/sendpulse-eventos/eventos.ts'
+import { normalizar, eventosDelBody, textoDe, anuncioDe, leadDesdeEvento, pareceConsulta, esRespuestaAPublicacion } from '../../supabase/functions/sendpulse-eventos/eventos.ts'
 
 describe('eventos del webhook de SendPulse', () => {
   it('mensaje entrante de WhatsApp', () => {
@@ -63,10 +63,24 @@ describe('lead apenas escribe', () => {
     })
   })
   it('instagram sin nombre ni teléfono', () => {
-    const l = leadDesdeEvento({ ...base, canal: 'instagram', nombre: null, telefono: null, anuncio_titulo: null, texto: null })
+    const l = leadDesdeEvento({ ...base, canal: 'instagram', nombre: null, telefono: null, anuncio_titulo: null, texto: 'Q precio la crono?' })
     expect(l.nombre).toBe('Sin nombre (instagram)')
     expect(l.telefono).toBe(null)
-    expect(l.notas).toBe('Escribió por Instagram')
+    expect(l.notas).toBe('Escribió por Instagram: "Q precio la crono?"')
+  })
+  it('no carga lo que no es una consulta', () => {
+    const t = (texto) => pareceConsulta({ ...base, anuncio_id: null, ctwa_clid: null, texto })
+    for (const x of [null, '', '🛴', '👏🏻👏🏻', '[Imagen]', '[Video]', '@juan @pedro', 'Hola', 'Buenas tardes!', 'Gracias',
+      'Quiero comprar las entradas para el campeonato del 29', 'Es la captura de mi historia compartida de tu sorteo']) expect(t(x)).toBe(false)
+    expect(pareceConsulta({ ...base, texto: 'Hola', anuncio_id: '120249215132220772' })).toBe(true)
+    for (const x of ['Que precio tiene por favor', 'Quiero sacar una moto solo con mi DNI', 'Hola info de la Keller crono', 'Hola busco una keller 110', 'Una 110']) expect(t(x)).toBe(true)
+  })
+  it('respuesta a una historia o al reel del sorteo solo cuenta si pregunta por una moto', () => {
+    expect(esRespuestaAPublicacion({ info: { message: { channel_data: { attachments: [{ type: 'story_mention' }] } } } })).toBe(true)
+    expect(esRespuestaAPublicacion({ info: { message: { channel_data: { media: { id: '179' } } } } })).toBe(true)
+    expect(esRespuestaAPublicacion({ info: { message: { channel_data: { media: null, message: { text: 'hola' } } } } })).toBe(false)
+    expect(pareceConsulta({ ...base, texto: 'Que lindo!' }, true)).toBe(false)
+    expect(pareceConsulta({ ...base, texto: 'Cuánto sale la crono?' }, true)).toBe(true)
   })
   it('no crea nada con mensajes salientes o sin contacto', () => {
     expect(leadDesdeEvento({ ...base, tipo: 'mensaje_saliente' })).toBe(null)
