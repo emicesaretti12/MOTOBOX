@@ -14,6 +14,7 @@ const HORAS = 14 * 24
 
 function motivo(l) {
   if (l.caliente_motivo === 'asesor') return 'Pidió hablar con un asesor'
+  if (l.caliente_motivo === 'datos_nuevos') return '🆕 Datos nuevos: escribió y nadie le respondió'
   return FORMA_PAGO_LABELS[l.forma_pago] || 'BCRA apto'
 }
 
