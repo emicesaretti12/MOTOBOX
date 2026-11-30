@@ -31,3 +31,14 @@ describe('alerta de leads calientes', () => {
     expect(linkCaliente(L({ telefono: '' }), 'Mauricio')).toBeNull()
   })
 })
+
+describe('datos nuevos primero', () => {
+  it('los marcados como datos nuevos van arriba aunque otros paguen de contado', () => {
+    const r = ordenarCalientes([
+      { id: 'a', forma_pago: 'contado', caliente_at: '2026-11-29T10:00:00Z' },
+      { id: 'b', caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-29T09:00:00Z' },
+      { id: 'c', caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-29T11:00:00Z' },
+    ])
+    expect(r.map((l) => l.id)).toEqual(['c', 'b', 'a'])
+  })
+})

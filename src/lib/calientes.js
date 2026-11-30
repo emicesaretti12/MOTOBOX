@@ -8,9 +8,11 @@ export function prioridadCaliente(l) {
   if (l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado') return 3
   return 4
 }
+// Los cargados a mano como "datos nuevos" (consultas que quedaron sin responder) van primero.
+export const esDatoNuevo = (l) => l?.caliente_motivo === 'datos_nuevos'
 export function ordenarCalientes(leads) {
   const fecha = (l) => new Date(l.caliente_at || l.created_at || 0)
-  return [...leads].sort((a, b) => prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
+  return [...leads].sort((a, b) => Number(esDatoNuevo(b)) - Number(esDatoNuevo(a)) || prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
 }
 
 function primerNombre(n) {
