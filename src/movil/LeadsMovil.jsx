@@ -6,14 +6,14 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { LEAD_STATUS_LABELS, LEAD_ORIGEN_LABELS } from '../lib/constants'
-import { sinContactar } from '../lib/hoy'
+import { sinContactar, financiaSinAprobar } from '../lib/hoy'
 import { useLeads } from './datos'
 import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo } from './ui'
 import { agruparPorFecha, buscar, cuandoCorto } from './formato'
 
 const FILTROS = [
   { valor: 'todos', texto: 'Todos', f: () => true },
-  { valor: 'alta', texto: 'Listos para comprar', f: (l) => (l.prioridad === 'alta' && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)) || sinContactar(l) },
+  { valor: 'alta', texto: 'Listos para comprar', f: (l) => ((l.prioridad === 'alta' && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)) || sinContactar(l)) && !financiaSinAprobar(l) },
   { valor: 'nuevo', texto: 'Nuevos', f: (l) => l.estado === 'nuevo' },
   { valor: 'contactado', texto: 'Contactados', f: (l) => l.estado === 'contactado' },
   { valor: 'en_negociacion', texto: 'En negociación', f: (l) => l.estado === 'en_negociacion' },

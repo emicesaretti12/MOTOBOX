@@ -154,3 +154,16 @@ describe('cómo paga y asunto', () => {
       .toBe('Consultale qué moto busca · pidió un asesor (El DNI del familiar tampoco pasó: ofrecerle tarjeta)')
   })
 })
+
+describe('cuotas con DNI', () => {
+  it('no van a Listos hasta que la financiera aprueba el DNI', () => {
+    const nuevo = { estado: 'nuevo', prioridad: 'alta', created_at: new Date(AHORA.getTime() - 3600e3).toISOString() }
+    const pendiente = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'pendiente', bcra_resultado: 'apto', caliente_at: hace(1) })
+    const rechazado = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'rechazado', bcra_resultado: 'no_apto' })
+    const aprobado = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'aprobado', caliente_at: hace(1) })
+    const tarjeta = L({ ...nuevo, forma_pago: 'tarjeta', estado_dni: 'pendiente' })
+    expect(claves([pendiente, rechazado, aprobado, tarjeta])).toEqual({
+      calientes: expect.arrayContaining([aprobado.id, tarjeta.id]), verificando: [pendiente.id], otra_opcion: [rechazado.id],
+    })
+  })
+})

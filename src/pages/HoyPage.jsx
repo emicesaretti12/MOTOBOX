@@ -27,6 +27,8 @@ function tiempo(l, clave) {
   if (clave === 'citas') return `Cita ${new Date(l.fecha_agenda).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}`
   if (clave === 'calientes') return [textoEntrada(fechaEntrada(l)), !esDatoNuevo(l) && l.caliente_at && `espera ${hace(l.caliente_at).replace('hace ', '')}`].filter(Boolean).join(' · ')
   if (clave === 'aprobados') return l.dni_actualizado_at ? `Aprobado ${hace(l.dni_actualizado_at)}` : ''
+  if (clave === 'verificando') return [textoEntrada(fechaEntrada(l)), l.dni_actualizado_at && `DNI cargado ${hace(l.dni_actualizado_at)}`].filter(Boolean).join(' · ')
+  if (clave === 'otra_opcion') return textoEntrada(fechaEntrada(l))
   const ultimo = l.ultimo_contacto_at || l.caliente_atendido_at
   return ultimo ? `Último contacto ${hace(ultimo)}` : 'Sin contacto registrado'
 }

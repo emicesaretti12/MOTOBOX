@@ -31,6 +31,14 @@ export function esCaliente(l) {
   return !!l.caliente_at || ['contado', 'tarjeta', 'anticipo_cuotas'].includes(l.forma_pago) || l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado'
 }
 
+// Quiere financiar con DNI (cuotas o anticipo + cuotas) y el DNI todavía no está aprobado por la financiera:
+// no es un "listo para comprar" hasta que se verifique.
+export function financiaSinAprobar(l) {
+  return ['cuotas', 'anticipo_cuotas'].includes(l.forma_pago) && l.estado_dni !== 'aprobado'
+}
+const dniEnVerificacion = (l) => financiaSinAprobar(l) && l.estado_dni === 'pendiente' && l.bcra_resultado !== 'no_apto'
+const dniNoAprobado = (l) => financiaSinAprobar(l) && (l.estado_dni === 'rechazado' || l.bcra_resultado === 'no_apto')
+
 // Lead nuevo que nadie contactó todavía (últimos 14 días): va directo a "Listos para comprar",
 // sin importar el puntaje, para que el vendedor le hable cuanto antes.
 export function sinContactar(l, ahora = new Date()) {
@@ -61,17 +69,22 @@ export function colaDeHoy(leads, ahora = new Date()) {
     (r) => r.sort((a, b) => ms(a.fecha_agenda) - ms(b.fecha_agenda)),
   )
   const calientes = tomar(
-    (l) => ((l.caliente_at && !l.caliente_atendido_at && l.estado !== 'en_negociacion' && t - ms(l.caliente_at) < 14 * DIA) || sinContactar(l, ahora)) && !pospuesto(l),
+    (l) => ((l.caliente_at && !l.caliente_atendido_at && l.estado !== 'en_negociacion' && t - ms(l.caliente_at) < 14 * DIA) || sinContactar(l, ahora))
+      && !pospuesto(l) && !financiaSinAprobar(l),
     ordenarCalientes,
   )
   const aprobados = tomar(
-    (l) => l.estado === 'nuevo' && (l.estado_dni === 'aprobado' || l.bcra_resultado === 'apto') && !pospuesto(l),
+    (l) => l.estado === 'nuevo' && l.estado_dni === 'aprobado' && !pospuesto(l),
     porPuntaje,
   )
+  // DNI esperando la respuesta de la financiera (al vendedor ya le llegó el pedido por WhatsApp).
+  const verificando = tomar((l) => dniEnVerificacion(l) && !pospuesto(l) && (sinContactar(l, ahora) || (l.caliente_at && !l.caliente_atendido_at)), ordenarCalientes)
   const volver = tomar(
     (l) => ms(l.proximo_contacto_at) != null && ms(l.proximo_contacto_at) < finHoy,
     (r) => r.sort((a, b) => Number(esCaliente(b)) - Number(esCaliente(a)) || ms(a.proximo_contacto_at) - ms(b.proximo_contacto_at)),
   )
+  // DNI no aprobado que nadie contactó: ofrecerle tarjeta, anticipo + tarjeta o el DNI de un familiar.
+  const otraOpcion = tomar((l) => dniNoAprobado(l) && !pospuesto(l) && (sinContactar(l, ahora) || (l.caliente_at && !l.caliente_atendido_at)), ordenarCalientes)
   // Prioridad alta ya contactados que quedaron sin próximo paso: se enfrían si nadie insiste.
   const enfriando = tomar((l) => {
     if (l.estado === 'nuevo' || l.proximo_contacto_at) return false
@@ -82,9 +95,11 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Todos los que entraron y nadie contactó todavía. Arriba los que pagan de contado, con tarjeta o anticipo.', leads: calientes },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Los que entraron y nadie contactó todavía. Los que quieren cuotas con DNI aparecen acá recién cuando la financiera aprueba el DNI.', leads: calientes },
     { clave: 'aprobados', titulo: 'Crédito aprobado', ayuda: 'Ya pueden sacar la moto en cuotas y nadie los contactó.', leads: aprobados },
+    { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Quieren cuotas con DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe pasan a Listos para comprar.', leads: verificando },
     { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles de nuevo hoy.', leads: volver },
+    { clave: 'otra_opcion', titulo: 'DNI no aprobado', ayuda: 'No les salió el crédito con DNI. Ofreceles tarjeta, anticipo + tarjeta o el DNI de un familiar.', leads: otraOpcion },
     { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Interesados que ya contactaste y llevan más de 2 días sin novedades.', leads: enfriando },
   ].filter((g) => g.leads.length > 0)
 
