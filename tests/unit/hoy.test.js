@@ -149,8 +149,8 @@ describe('cómo paga y asunto', () => {
   it('arma el asunto con moto, anticipo, usada, crédito y pedido de asesor', () => {
     expect(asunto({ modelo_interes: 'Honda Wave S', anticipo: '600000', usada_detalle: 'Honda Tornado 300' }))
       .toBe('Quiere Honda Wave S · anticipo $600.000 · entrega usada: Honda Tornado 300')
-    expect(asunto({ estado_dni: 'aprobado', monto_aprobado: 1500000 })).toBe('No dijo qué moto quiere · crédito aprobado por $1.500.000')
+    expect(asunto({ estado_dni: 'aprobado', monto_aprobado: 1500000 })).toBe('Consultale qué moto busca · crédito aprobado por $1.500.000')
     expect(asunto({ caliente_motivo: 'asesor', notas: 'x\n[6/11] Bot: el cliente pidió hablar con un asesor (El DNI del familiar tampoco pasó: ofrecerle tarjeta)' }))
-      .toBe('No dijo qué moto quiere · pidió un asesor (El DNI del familiar tampoco pasó: ofrecerle tarjeta)')
+      .toBe('Consultale qué moto busca · pidió un asesor (El DNI del familiar tampoco pasó: ofrecerle tarjeta)')
   })
 })

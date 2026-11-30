@@ -37,3 +37,64 @@ export function linkCaliente(l, vendedor) {
   const t = telefonoWhatsApp(l.telefono)
   return t ? `https://wa.me/${t}?text=${encodeURIComponent(mensajeCaliente(l, vendedor))}` : null
 }
+
+// Nombre para mostrar: los que llegaron sin nombre se ven como "Lead nuevo de WhatsApp/Instagram".
+export function nombreVisible(l) {
+  const n = String(l?.nombre || '').trim()
+  if (n && !/^sin nombre/i.test(n) && !/^cliente$/i.test(n)) return n
+  const canal = l?.origen === 'instagram' ? 'Instagram' : l?.origen === 'whatsapp' ? 'WhatsApp' : ''
+  return canal ? `Lead nuevo de ${canal}` : 'Lead nuevo'
+}
+
+// Día en que escribió. Para los "datos nuevos" cargados a mano es el día que figura en la nota
+// ("escribió por WhatsApp el 27/11"), porque el lead se creó después; para el resto, cuando se creó.
+export function fechaEntrada(l) {
+  if (l?.caliente_motivo === 'datos_nuevos') {
+    const m = [...String(l.notas || '').matchAll(/escribi(?:ó|r) por WhatsApp el (\d{1,2})\/(\d{1,2})/gi)].pop()
+    if (m) {
+      const ref = new Date(l.caliente_at || l.created_at || Date.now())
+      const mes = Number(m[2]) - 1
+      const anio = ref.getFullYear() - (mes > ref.getMonth() ? 1 : 0)
+      return new Date(anio, mes, Number(m[1]), 12)
+    }
+  }
+  return l?.created_at ? new Date(l.created_at) : null
+}
+
+const inicio = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+const ddmm = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+export function textoEntrada(fecha, ahora = new Date()) {
+  if (!fecha) return ''
+  const d = new Date(fecha)
+  const dias = Math.round((inicio(new Date(ahora)) - inicio(d)) / 864e5)
+  if (dias <= 0) return 'Entró hoy'
+  if (dias === 1) return 'Entró ayer'
+  return `Entró el ${DIAS[d.getDay()].slice(0, 3)} ${ddmm(d)}`
+}
+
+export function tituloDia(fecha, ahora = new Date()) {
+  const d = new Date(fecha)
+  const dias = Math.round((inicio(new Date(ahora)) - inicio(d)) / 864e5)
+  const nombre = dias <= 0 ? 'Hoy' : dias === 1 ? 'Ayer' : DIAS[d.getDay()][0].toUpperCase() + DIAS[d.getDay()].slice(1)
+  return `${nombre} ${ddmm(d)}`
+}
+
+// Arma los bloques de "Listos para comprar": primero los datos nuevos separados por el día en que
+// escribieron (del más reciente al más viejo) y después el resto.
+export function seccionesListos(leads, ahora = new Date()) {
+  const nuevos = leads.filter(esDatoNuevo)
+  const resto = leads.filter((l) => !esDatoNuevo(l))
+  if (!nuevos.length) return [{ clave: 'todos', titulo: null, leads }]
+  const porDia = new Map()
+  for (const l of [...nuevos].sort((a, b) => (fechaEntrada(b) ?? 0) - (fechaEntrada(a) ?? 0))) {
+    const f = fechaEntrada(l)
+    const k = f ? inicio(f) : 0
+    if (!porDia.has(k)) porDia.set(k, { clave: `dia-${k}`, titulo: `🆕 Datos nuevos · ${f ? tituloDia(f, ahora) : 'sin fecha'}`, nuevos: true, leads: [] })
+    porDia.get(k).leads.push(l)
+  }
+  const secciones = [...porDia.values()]
+  if (resto.length) secciones.push({ clave: 'resto', titulo: 'Otros listos para comprar', leads: resto })
+  return secciones
+}

@@ -1,3 +1,4 @@
+import { nombreVisible } from '../lib/calientes'
 import React, { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase, traerTodos } from '../lib/supabase'
@@ -294,7 +295,7 @@ export default function DashboardPage() {
                 <div className="alert-leads">
                   {alert.leads.map(l => (
                     <div key={l.id} className="alert-lead" onClick={() => navigate(`/leads/${l.id}`)}>
-                      <span>{l.nombre}</span>
+                      <span>{nombreVisible(l)}</span>
                       <span className="alert-lead-model">{l.modelo_interes || ''}</span>
                       <ChevronRight size={14} />
                     </div>
@@ -431,7 +432,7 @@ export default function DashboardPage() {
                                   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
                                   .map(l => (
                                   <tr key={l.id} className="clickable" onClick={() => navigate(`/leads/${l.id}`)}>
-                                    <td className="table-cell-primary">{l.nombre}</td>
+                                    <td className="table-cell-primary">{nombreVisible(l)}</td>
                                     <td>{l.telefono || '-'}</td>
                                     <td>{l.modelo_interes || '-'}</td>
                                     <td><span className={`badge badge-${l.estado}`}>{STATUS_LABELS[l.estado]}</span></td>
@@ -466,7 +467,7 @@ export default function DashboardPage() {
               <div key={l.id} className="followup-item" onClick={() => navigate(`/leads/${l.id}`)}>
                 <div className="followup-dot" style={{ background: '#DC2626' }} />
                 <div className="followup-info">
-                  <div className="followup-name">{l.nombre}</div>
+                  <div className="followup-name">{nombreVisible(l)}</div>
                   <div className="followup-sub">{l.modelo_interes || ''}</div>
                 </div>
                 <span className="followup-badge">{fmtTime(l.fecha_agenda)}</span>
@@ -476,7 +477,7 @@ export default function DashboardPage() {
               <div key={l.id} className="followup-item" onClick={() => navigate(`/leads/${l.id}`)}>
                 <div className="followup-dot" style={{ background: l.tempData.color }} />
                 <div className="followup-info">
-                  <div className="followup-name">{l.nombre}</div>
+                  <div className="followup-name">{nombreVisible(l)}</div>
                   <div className="followup-sub">{l.modelo_interes || ''} · {STATUS_LABELS[l.estado]}</div>
                 </div>
                 <span className="followup-badge" style={{ color: l.tempData.color }}>{l.tempData.label}</span>
@@ -499,7 +500,7 @@ export default function DashboardPage() {
                     <div className="feed-text">
                       {isAdmin && <><strong>{a.usuario?.full_name}</strong> → {a.tipo} con </>}
                       {!isAdmin && <>Registraste {a.tipo} con </>}
-                      <span className="highlight">{a.lead?.nombre}</span>
+                      <span className="highlight">{a.lead ? nombreVisible(a.lead) : ''}</span>
                     </div>
                     <div className="feed-time">{timeAgo(a.fecha)}</div>
                   </div>

@@ -1,3 +1,4 @@
+import { nombreVisible } from '../lib/calientes'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CalendarDays } from 'lucide-react'
@@ -69,7 +70,7 @@ export default function AgendaMovil() {
               key={l.id}
               onClick={() => navigate(`/leads/${l.id}`)}
               izq={<span className="mv-hora-grande">{horaCorta(l.fecha_agenda)}</span>}
-              titulo={l.nombre || 'Sin nombre'}
+              titulo={nombreVisible(l)}
               sub={l.modelo_interes || 'Sin moto elegida'}
               der={l.estado === 'venta_cerrada' ? <Pastilla tono="verde">Vendido</Pastilla> : l.estado === 'perdido' ? <Pastilla>Perdido</Pastilla> : null}
               chevron
@@ -85,7 +86,7 @@ export default function AgendaMovil() {
               key={l.id}
               onClick={() => navigate(`/leads/${l.id}`)}
               izq={<Avatar nombre={l.nombre} tam={36} />}
-              titulo={l.nombre || 'Sin nombre'}
+              titulo={nombreVisible(l)}
               sub={new Date(l.fecha_agenda).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })}
               chevron
             />
