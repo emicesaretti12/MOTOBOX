@@ -1,3 +1,4 @@
+import { nombreVisible } from '../lib/calientes'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { MessageCircle, Phone, ClipboardCheck, BadgeCheck, MoreHorizontal } from 'lucide-react'
@@ -77,7 +78,7 @@ export default function LeadMovil() {
 
   return (
     <Pantalla
-      titulo={lead.nombre || 'Sin nombre'}
+      titulo={nombreVisible(lead)}
       atras
       sinTituloGrande
       className={`mv-pantalla-lead ${enChat ? 'en-chat' : ''} ${enChat && teclado ? 'con-teclado' : ''}`}
@@ -100,7 +101,7 @@ export default function LeadMovil() {
       ) : (
         <div className="mv-ficha">
           <Avatar nombre={lead.nombre} tam={64} />
-          <h2>{lead.nombre || 'Sin nombre'}</h2>
+          <h2>{nombreVisible(lead)}</h2>
           <div className="mv-ficha-pastillas">
             <Pastilla tono={TONO_ESTADO[lead.estado]}>{LEAD_STATUS_LABELS[lead.estado]}</Pastilla>
             <Pastilla tono={pago.tono}>{pago.texto}</Pastilla>

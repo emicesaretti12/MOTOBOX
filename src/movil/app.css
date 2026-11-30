@@ -154,7 +154,7 @@ html.mv-app input, html.mv-app textarea, html.mv-app select,
 .mv-fila-der { flex: 0 0 auto; color: var(--mv-texto-2); font-size: 17px; max-width: 55%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mv-fila-der-col { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .mv-fila-chevron { flex: 0 0 auto; color: #c4c4c7; margin-right: -4px; }
-.mv-fila-pastillas { display: flex; gap: 6px; margin-top: 4px; }
+.mv-fila-pastillas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .mv-hora { font-size: 14px; color: var(--mv-texto-2); }
 .mv-hora.rojo { color: var(--mv-rojo); font-weight: 600; }
 .mv-hora-grande { width: 48px; font-size: 17px; font-weight: 600; color: var(--mv-tinte); font-variant-numeric: tabular-nums; }
@@ -433,3 +433,7 @@ html.mv-app:has(.en-chat), html.mv-app:has(.en-chat) body { overflow: hidden; ov
 .mv-switch.on { background: #34c759; }
 .mv-switch.on::after { transform: translateX(20px); }
 .mv-switch.ocupado { opacity: 0.5; }
+
+/* Encabezados de "Listos para comprar": datos nuevos por día y el resto */
+.mv-seccion-titulo { margin: 4px 20px 6px; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; color: var(--mv-texto-2); }
+.mv-seccion-titulo.nuevos { color: #0062cc; text-transform: none; font-size: 0.9rem; }

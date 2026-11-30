@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { FORMA_PAGO_LABELS } from '../lib/verificacion'
-import { ordenarCalientes } from '../lib/calientes'
+import { ordenarCalientes, nombreVisible } from '../lib/calientes'
 import { Flame, BellRing } from 'lucide-react'
 
 // Alerta arriba de todo el CRM: leads calientes (contado, tarjeta, anticipo o BCRA apto) que nadie contactó.
@@ -65,7 +65,7 @@ export default function AlertaCalientes() {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           const l = nuevos[0]
           const titulo = '🔥 Lead caliente'
-          const opciones = { body: `${l.nombre} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/hoy' } }
+          const opciones = { body: `${nombreVisible(l)} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/hoy' } }
           // En la app instalada (Android) las notificaciones tienen que salir por el service worker.
           navigator.serviceWorker?.getRegistration().then((reg) => {
             if (reg) return reg.showNotification(titulo, opciones)

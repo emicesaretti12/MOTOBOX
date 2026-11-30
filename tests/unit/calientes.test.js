@@ -42,3 +42,26 @@ describe('datos nuevos primero', () => {
     expect(r.map((l) => l.id)).toEqual(['c', 'b', 'a'])
   })
 })
+
+import { nombreVisible, fechaEntrada, textoEntrada, seccionesListos } from '../../src/lib/calientes'
+describe('Listos con fecha y nombre', () => {
+  it('sin nombre se ve como lead nuevo del canal', () => {
+    expect(nombreVisible({ nombre: 'Sin nombre (whatsapp)', origen: 'whatsapp' })).toBe('Lead nuevo de WhatsApp')
+    expect(nombreVisible({ nombre: '', origen: 'instagram' })).toBe('Lead nuevo de Instagram')
+    expect(nombreVisible({ nombre: 'Ayelen' })).toBe('Ayelen')
+  })
+  it('la fecha de los datos nuevos sale de la nota', () => {
+    const l = { caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-30T03:10:00Z', notas: 'x\n[30/11] 🆕 DATOS NUEVOS: volvió a escribir por WhatsApp el 27/11 y quedó sin respuesta' }
+    const f = fechaEntrada(l)
+    expect([f.getDate(), f.getMonth()]).toEqual([27, 10])
+    expect(textoEntrada(f, new Date(2026, 10, 30, 10))).toBe('Entró el vie 27/11')
+    expect(textoEntrada(new Date(2026, 10, 29, 9), new Date(2026, 10, 30, 10))).toBe('Entró ayer')
+  })
+  it('agrupa los datos nuevos por día y deja el resto al final', () => {
+    const n = (d, id) => ({ id, caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-30T03:00:00Z', notas: `escribió por WhatsApp el ${d}/11` })
+    const s = seccionesListos([n(29, 'a'), n(27, 'b'), n(29, 'c'), { id: 'd', created_at: '2026-11-27T12:00:00Z' }], new Date(2026, 10, 30, 10))
+    expect(s.map((x) => [x.titulo, x.leads.map((l) => l.id).join('')])).toEqual([
+      ['🆕 Datos nuevos · Ayer 29/11', 'ac'], ['🆕 Datos nuevos · Viernes 27/11', 'b'], ['Otros listos para comprar', 'd'],
+    ])
+  })
+})

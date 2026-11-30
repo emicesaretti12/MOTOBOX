@@ -6,10 +6,10 @@ import { useToast } from '../contexts/ToastContext'
 import RegistrarVenta from '../components/RegistrarVenta'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { colaDeHoy, avanceDeHoy, resultadoContacto, comoPaga, asunto, MOTIVOS_PERDIDO, INTENTOS_MAXIMOS } from '../lib/hoy'
-import { linkCaliente } from '../lib/calientes'
+import { linkCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos } from '../lib/calientes'
 import { MessageCircle, Phone, Check, PhoneOff, CalendarPlus, Clock, XCircle, PartyPopper, BadgeCheck } from 'lucide-react'
 
-const CAMPOS = 'id, nombre, telefono, notas, modelo_interes, forma_pago, anticipo, usada_detalle, monto_aprobado, bcra_resultado, estado_dni, estado, origen, prioridad, puntaje_compra, updated_at, ' +
+const CAMPOS = 'id, nombre, telefono, notas, created_at, modelo_interes, forma_pago, anticipo, usada_detalle, monto_aprobado, bcra_resultado, estado_dni, estado, origen, prioridad, puntaje_compra, updated_at, ' +
   'fecha_agenda, caliente_at, caliente_atendido_at, caliente_motivo, dni_actualizado_at, duplicado_de, ' +
   'proximo_contacto_at, ultimo_contacto_at, contacto_intentos, vendedor_asignado, vendedor:profiles!vendedor_asignado(full_name)'
 const POR_TANDA = 15
@@ -25,7 +25,7 @@ function hace(fecha) {
 // Dato de tiempo según la pestaña: cuánto espera, cuándo es la cita o cuándo fue el último contacto.
 function tiempo(l, clave) {
   if (clave === 'citas') return `Cita ${new Date(l.fecha_agenda).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}`
-  if (clave === 'calientes') return `Espera ${hace(l.caliente_at).replace('hace ', '')}`
+  if (clave === 'calientes') return [textoEntrada(fechaEntrada(l)), !esDatoNuevo(l) && l.caliente_at && `espera ${hace(l.caliente_at).replace('hace ', '')}`].filter(Boolean).join(' · ')
   if (clave === 'aprobados') return l.dni_actualizado_at ? `Aprobado ${hace(l.dni_actualizado_at)}` : ''
   const ultimo = l.ultimo_contacto_at || l.caliente_atendido_at
   return ultimo ? `Último contacto ${hace(ultimo)}` : 'Sin contacto registrado'
@@ -58,8 +58,9 @@ function Fila({ lead, clave, isAdmin, vendedor, onResultado, onVenta, guardando 
       <div className="hoy-fila-principal">
         <button className="contactar-nombre" onClick={() => navigate(`/leads/${lead.id}`)}>
           <span className="hoy-nombre">
-            {lead.nombre}
-            <span className={`hoy-pago ${pago.tono}`}>{pago.texto}</span>
+            {nombreVisible(lead)}
+            {esDatoNuevo(lead) && <span className="hoy-pago nuevo">🆕 Datos nuevos</span>}
+            {!(esDatoNuevo(lead) && !lead.forma_pago) && <span className={`hoy-pago ${pago.tono}`}>{pago.texto}</span>}
           </span>
           <span className="hoy-asunto">{asunto(lead)}</span>
           <span className="aviso-detalle">
@@ -192,8 +193,13 @@ export default function HoyPage() {
           <div className="card hoy-grupo">
             <div className="card-body">
               <p className="aviso-detalle hoy-ayuda">{grupo.ayuda}</p>
-              {grupo.leads.slice(0, mostrar).map((l) => (
-                <Fila key={l.id} lead={l} clave={grupo.clave} isAdmin={isAdmin} vendedor={profile?.full_name} onResultado={registrar} onVenta={setVenta} guardando={guardando === l.id} />
+              {(grupo.clave === 'calientes' ? seccionesListos(grupo.leads.slice(0, mostrar)) : [{ clave: 'todos', leads: grupo.leads.slice(0, mostrar) }]).map((sec) => (
+                <div key={sec.clave} className="hoy-seccion">
+                  {sec.titulo && <h3 className={`hoy-seccion-titulo ${sec.nuevos ? 'nuevos' : ''}`}>{sec.titulo} <span>{sec.leads.length}</span></h3>}
+                  {sec.leads.map((l) => (
+                    <Fila key={l.id} lead={l} clave={grupo.clave} isAdmin={isAdmin} vendedor={profile?.full_name} onResultado={registrar} onVenta={setVenta} guardando={guardando === l.id} />
+                  ))}
+                </div>
               ))}
               {grupo.leads.length > mostrar && (
                 <button className="btn-link hoy-mas" onClick={() => setMostrar((n) => n + POR_TANDA)}>

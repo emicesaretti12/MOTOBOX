@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MessageCircle, PartyPopper } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { colaDeHoy, avanceDeHoy, comoPaga, asunto } from '../lib/hoy'
-import { mensajeCaliente } from '../lib/calientes'
+import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos } from '../lib/calientes'
 import { useLeads, abrirWhatsApp } from './datos'
 import { Pantalla, Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
 import { HojaResultado } from './hojas'
@@ -46,19 +46,23 @@ export default function HoyMovil() {
             <Segmentos opciones={cola.grupos.map((g) => ({ valor: g.clave, texto: g.titulo, n: g.leads.length }))} valor={grupo.clave} onCambio={setPestana} />
           </div>
           <p className="mv-ayuda">{grupo.ayuda}</p>
+          {(grupo.clave === 'calientes' ? seccionesListos(grupo.leads) : [{ clave: 'todos', leads: grupo.leads }]).map((sec) => (
+          <div key={sec.clave}>
+          {sec.titulo && <p className={`mv-seccion-titulo ${sec.nuevos ? 'nuevos' : ''}`}>{sec.titulo} · {sec.leads.length}</p>}
           <div className="mv-grupo">
-            {grupo.leads.map((l) => {
+            {sec.leads.map((l) => {
               const pago = comoPaga(l)
+              const entrada = grupo.clave === 'calientes' ? textoEntrada(fechaEntrada(l)) : ''
               return (
                 <Fila
                   key={l.id}
                   onClick={() => navigate(`/leads/${l.id}`)}
-                  izq={<Avatar nombre={l.nombre} />}
-                  titulo={l.nombre || 'Sin nombre'}
+                  izq={<Avatar nombre={nombreVisible(l).replace(/^Lead nuevo de /, '')} />}
+                  titulo={nombreVisible(l)}
                   sub={asunto(l)}
                   der={
                     <span className="mv-fila-der-col">
-                      <span className="mv-hora">{cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
+                      <span className="mv-hora">{grupo.clave === 'calientes' ? cuandoCorto(fechaEntrada(l)) : cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
                       <button
                         className="mv-icono-boton wa"
                         aria-label="WhatsApp"
@@ -69,11 +73,16 @@ export default function HoyMovil() {
                     </span>
                   }
                 >
-                  <span className="mv-fila-pastillas"><Pastilla tono={pago.tono}>{pago.texto}</Pastilla></span>
+                  <span className="mv-fila-pastillas">
+                    {entrada && <Pastilla tono={esDatoNuevo(l) ? 'azul' : 'gris'}>{entrada}</Pastilla>}
+                    {!(esDatoNuevo(l) && !l.forma_pago) && <Pastilla tono={pago.tono}>{pago.texto}</Pastilla>}
+                  </span>
                 </Fila>
               )
             })}
           </div>
+          </div>
+          ))}
         </>
       )}
 

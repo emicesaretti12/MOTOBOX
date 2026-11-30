@@ -3570,3 +3570,10 @@ body {
   .topbar { padding-top: max(env(safe-area-inset-top), 0px); }
   .page-content { padding-bottom: calc(env(safe-area-inset-bottom) + 16px); }
 }
+
+/* Hoy → Listos para comprar: secciones por día para los datos nuevos */
+.hoy-pago.nuevo { background: rgba(0, 122, 255, 0.14); color: #0056b3; font-weight: 600; }
+.hoy-seccion + .hoy-seccion { margin-top: 12px; }
+.hoy-seccion-titulo { margin: 14px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gray-500); display: flex; gap: 6px; align-items: center; }
+.hoy-seccion-titulo.nuevos { color: #0056b3; text-transform: none; font-size: 0.95rem; }
+.hoy-seccion-titulo span { font-weight: 500; color: var(--gray-500); }

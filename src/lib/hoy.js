@@ -110,9 +110,8 @@ export function formatoPlata(valor) {
 // Asunto del lead en una línea: qué moto quiere y con qué cuenta (anticipo, usada, crédito, pedido de asesor).
 export function asunto(l) {
   const partes = []
-  if (l.caliente_motivo === 'datos_nuevos') partes.push('🆕 Datos nuevos')
   const modelo = String(l.modelo_interes || '').trim()
-  partes.push(modelo ? `Quiere ${modelo}` : 'No dijo qué moto quiere')
+  partes.push(modelo ? `Quiere ${modelo}` : 'Consultale qué moto busca')
   const anticipo = formatoPlata(l.anticipo)
   if (anticipo) partes.push(`anticipo ${anticipo}`)
   if (String(l.usada_detalle || '').trim()) partes.push(`entrega usada: ${String(l.usada_detalle).trim()}`)

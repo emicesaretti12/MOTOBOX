@@ -1,3 +1,4 @@
+import { nombreVisible } from '../lib/calientes'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Plus, Users, X } from 'lucide-react'
@@ -66,7 +67,7 @@ export default function LeadsMovil() {
                 key={l.id}
                 onClick={() => navigate(`/leads/${l.id}`)}
                 izq={<Avatar nombre={l.nombre} />}
-                titulo={l.nombre || 'Sin nombre'}
+                titulo={nombreVisible(l)}
                 sub={[l.modelo_interes, LEAD_ORIGEN_LABELS[l.origen]].filter(Boolean).join(' · ') || 'Sin moto elegida'}
                 der={<span className="mv-fila-der-col"><span className="mv-hora">{cuandoCorto(l.created_at)}</span><Pastilla tono={TONO_ESTADO[l.estado]}>{LEAD_STATUS_LABELS[l.estado]}</Pastilla></span>}
               />
