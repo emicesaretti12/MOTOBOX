@@ -34,7 +34,7 @@ describe('cola de hoy', () => {
   })
 
   it('entran los de prioridad alta y todos los nuevos sin contactar', () => {
-    const alta = L({ forma_pago: 'contado', caliente_at: hace(5) })
+    const alta = L({ forma_pago: 'contado', caliente_at: hace(5), created_at: hace(5) })
     const media = L({ prioridad: 'media', estado: 'contactado', proximo_contacto_at: hace(1) })
     const baja = L({ prioridad: 'baja', fecha_agenda: en(1) })
     const sin = L({ prioridad: null, estado: 'contactado', proximo_contacto_at: hace(1) })
