@@ -35,22 +35,76 @@ export function telefonoWhatsApp(t: string | null | undefined): string | null {
 
 const limpio = (s: unknown) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
-export function textoAvisoDni(l: LeadDni, urlCrm = 'https://motoboxcordoba.online') {
-  const nombre = limpio(l.nombre)
-  const quien = !nombre || /^sin nombre/i.test(nombre) ? 'Sin nombre' : nombre
+const primerNombre = (n: unknown) => {
+  const t = limpio(n)
+  if (!t || /^sin nombre/i.test(t) || /^prueba/i.test(t)) return ''
+  const p = t.replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/)[0] ?? ''
+  return p.length < 2 ? '' : p[0].toUpperCase() + p.slice(1).toLowerCase()
+}
+
+// Pedido al vendedor para que consulte el DNI en la financiera. Va con dos botones (Aprobado / No aprobado).
+export function textoAvisoDni(l: LeadDni, vendedor = '') {
+  const quien = limpio(l.nombre) && !/^sin nombre/i.test(limpio(l.nombre)) ? limpio(l.nombre) : 'Cliente sin nombre'
   const relacion = limpio(l.dni_titular_relacion)
-  const lineas = [
-    '🔔 DNI para consultar (pasó el BCRA)',
-    `👤 ${quien}`,
-    `🪪 DNI ${limpio(l.dni)}${relacion && relacion !== 'titular' ? ` (de un ${relacion})` : ''}`,
-    l.telefono ? `📱 ${limpio(l.telefono)}` : null,
-    limpio(l.modelo_interes) ? `🏍️ Quiere: ${limpio(l.modelo_interes)}` : null,
-    `💳 Paga: ${PAGO[String(l.forma_pago)] ?? 'cuotas con DNI'}${limpio(l.anticipo) ? ` · anticipo ${limpio(l.anticipo)}` : ''}`,
-    l.bcra_situacion ? `📊 BCRA situación ${l.bcra_situacion}` : '📊 BCRA sin deudas en mala situación',
-    `👉 ${urlCrm.replace(/\/+$/, '')}/leads/${l.id}`,
-    'Consultalo y cargá el resultado en el CRM.',
-  ]
-  return lineas.filter(Boolean).join('\n')
+  const saludo = primerNombre(vendedor) ? `¡Hola ${primerNombre(vendedor)}! 👋` : '¡Hola! 👋'
+  const detalle = [
+    limpio(l.modelo_interes) ? `🏍️ ${limpio(l.modelo_interes)}` : null,
+    `💳 ${PAGO[String(l.forma_pago)] ?? 'cuotas con DNI'}${limpio(l.anticipo) ? ` · anticipo ${limpio(l.anticipo)}` : ''}`,
+  ].filter(Boolean).join('\n')
+  return [
+    `${saludo} ¿Me consultás este DNI en la financiera?`,
+    '',
+    `🪪 *${limpio(l.dni)}*`,
+    `👤 ${quien}${relacion && relacion !== 'titular' ? ` (es de un ${relacion})` : ''}`,
+    detalle,
+    '',
+    'Ya pasó el BCRA. Cuando tengas la respuesta tocá un botón 👇',
+  ].join('\n')
+}
+
+export const botonesDni = (leadId: string) => [
+  { id: `dni_ok_${leadId}`, titulo: '✅ Aprobado' },
+  { id: `dni_no_${leadId}`, titulo: '❌ No aprobado' },
+]
+
+// Si los botones no llegan (o responde escribiendo), igual entiende "aprobado" / "no aprobado".
+export const textoAvisoDniSinBotones = (l: LeadDni, vendedor = '') =>
+  textoAvisoDni(l, vendedor).replace('tocá un botón 👇', 'respondé *APROBADO* o *NO APROBADO*')
+
+export type Decision = { resultado: 'aprobado' | 'rechazado'; leadId: string | null }
+
+// Lee la respuesta del vendedor: el id del botón (dni_ok_<lead> / dni_no_<lead>) o el texto que escribió.
+export function leerRespuesta(texto: string | null | undefined, crudo = ''): Decision | null {
+  const boton = /dni_(ok|no)_([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(crudo || String(texto ?? ''))
+  if (boton) return { resultado: boton[1].toLowerCase() === 'ok' ? 'aprobado' : 'rechazado', leadId: boton[2].toLowerCase() }
+  const t = limpio(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  if (!t) return null
+  if (/❌|\bno\s*(aprobad|aprueba|aprobo|paso|salio)|\brechaz|\bdesaprob/.test(t)) return { resultado: 'rechazado', leadId: null }
+  if (/✅|\baprobad|\baprueba\b|\baprobo\b|\bsalio aprobad/.test(t)) return { resultado: 'aprobado', leadId: null }
+  return null
+}
+
+export function textoAprobadoVendedor(l: LeadDni, urlCrm = 'https://motoboxcordoba.online') {
+  const nombre = primerNombre(l.nombre)
+  const tel = telefonoWhatsApp(l.telefono)
+  return [
+    `✅ Listo, quedó APROBADO${nombre ? ` el DNI de ${nombre}` : ''}.`,
+    tel ? `Escribile ya 👉 https://wa.me/${tel}` : 'No tiene teléfono cargado: escribile desde el chat del CRM.',
+    `Ficha: ${urlCrm.replace(/\/+$/, '')}/leads/${l.id}`,
+  ].join('\n')
+}
+
+export function textoRechazadoVendedor(l: LeadDni, avisado: boolean) {
+  const nombre = primerNombre(l.nombre) || 'el cliente'
+  const tel = telefonoWhatsApp(l.telefono)
+  return avisado
+    ? `❌ Anotado como NO APROBADO. Ya le escribí a ${nombre} pidiéndole el DNI de un familiar. Si lo manda y pasa el BCRA, te llega de nuevo para consultar.`
+    : `❌ Anotado como NO APROBADO. No le pude escribir a ${nombre} (pasaron más de 24 h desde su último mensaje)${tel ? `: escribile vos 👉 https://wa.me/${tel}` : '.'}`
+}
+
+export function textoPedirOtroDni(l: LeadDni) {
+  const nombre = primerNombre(l.nombre)
+  return `${nombre ? `${nombre}, te` : 'Te'} escribo de MotoBox 🙌 La financiera no aprobó el crédito con ese DNI 😕 Pero tenemos otra opción: si un familiar o alguien de confianza (papá, mamá, pareja, hermano/a) puede ser el titular, mandame su DNI (solo los números) y lo consultamos al toque.`
 }
 
 // Meta rechaza el texto libre si la persona no escribió en las últimas 24 h.
