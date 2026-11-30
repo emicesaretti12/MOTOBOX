@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { FORMA_PAGO_LABELS } from '../lib/verificacion'
 import { ordenarCalientes, nombreVisible } from '../lib/calientes'
+import { financiaSinAprobar } from '../lib/hoy'
 import { Flame, BellRing } from 'lucide-react'
 
 // Alerta arriba de todo el CRM: leads calientes (contado, tarjeta, anticipo o BCRA apto) que nadie contactó.
@@ -44,7 +45,7 @@ export default function AlertaCalientes() {
     const desde = () => new Date(Date.now() - HORAS * 36e5).toISOString()
     async function cargar() {
       let q = supabase.from('leads')
-        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, bcra_resultado, caliente_at, caliente_motivo, estado, origen, created_at, vendedor:profiles!vendedor_asignado(full_name)')
+        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, bcra_resultado, estado_dni, caliente_at, caliente_motivo, estado, origen, created_at, vendedor:profiles!vendedor_asignado(full_name)')
         // Listos para comprar + todo lead nuevo que nadie contactó todavía.
         .or(`caliente_at.gte.${desde()},and(estado.eq.nuevo,created_at.gte.${desde()},ultimo_contacto_at.is.null)`)
         .in('estado', ['nuevo', 'contactado'])
@@ -57,7 +58,7 @@ export default function AlertaCalientes() {
       if (!activo || !data) return
       const nuevos = vistos.current ? data.filter((l) => !vistos.current.has(l.id)) : []
       vistos.current = new Set(data.map((l) => l.id))
-      setLeads(ordenarCalientes(data))
+      setLeads(ordenarCalientes(data.filter((l) => !financiaSinAprobar(l))))
       // En el celular el aviso va como número rojo sobre la pestaña "Hoy" (lo dibuja Layout).
       window.dispatchEvent(new CustomEvent('calientes-pendientes', { detail: data.length }))
       if (nuevos.length) {
