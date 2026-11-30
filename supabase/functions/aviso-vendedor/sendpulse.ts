@@ -33,6 +33,11 @@ export interface ClienteSendPulse {
   // Texto libre a un teléfono (crea el contacto si no existe). Solo llega dentro de las 24 h desde el último mensaje de esa persona.
   //   POST whatsapp/contacts/sendByPhone  { bot_id, phone, message: { type: 'text', text: { body } } }
   enviarTextoPorTelefono(botId: string, telefono: string, texto: string): Promise<ResultadoAviso>
+  // Mensaje con botones de respuesta (formato de WhatsApp Cloud: interactive / button). Mismas reglas de 24 h.
+  enviarBotonesPorTelefono(botId: string, telefono: string, texto: string, botones: { id: string; titulo: string }[]): Promise<ResultadoAviso>
+  guardarVariable(contactId: string, nombre: string, valor: string, canal?: CanalSendPulse): Promise<ResultadoAviso>
+  // Pausa las respuestas automáticas (Valen) para ese contacto.
+  pausarBot(contactId: string, minutos: number): Promise<ResultadoAviso>
 }
 
 interface Dependencias {
@@ -141,6 +146,29 @@ export function crearClienteSendPulse(cfg: ConfigSendPulse, deps: Partial<Depend
     return postConReintentos('whatsapp/contacts/sendByPhone', { bot_id: botId, phone: telefono, message: { type: 'text', text: { body: texto } } })
   }
 
+  function enviarBotonesPorTelefono(botId: string, telefono: string, texto: string, botones: { id: string; titulo: string }[]): Promise<ResultadoAviso> {
+    return postConReintentos('whatsapp/contacts/sendByPhone', {
+      bot_id: botId,
+      phone: telefono,
+      message: {
+        type: 'interactive',
+        interactive: {
+          type: 'button',
+          body: { text: texto },
+          action: { buttons: botones.map((b) => ({ type: 'reply', reply: { id: b.id, title: b.titulo.slice(0, 20) } })) },
+        },
+      },
+    })
+  }
+
+  function guardarVariable(contactId: string, nombre: string, valor: string, canal: CanalSendPulse = 'whatsapp'): Promise<ResultadoAviso> {
+    return postConReintentos(`${canal === 'instagram' ? 'instagram' : 'whatsapp'}/contacts/setVariable`, { contact_id: contactId, variable_name: nombre, variable_value: valor })
+  }
+
+  function pausarBot(contactId: string, minutos: number): Promise<ResultadoAviso> {
+    return postConReintentos('whatsapp/contacts/setPauseAutomation', { contact_id: contactId, minutes: minutos })
+  }
+
   async function postConReintentos(ruta: string, cuerpoPedido: Record<string, unknown>): Promise<ResultadoAviso> {
     const maxIntentos = esperas.length + 1
     let intento = 0
@@ -182,5 +210,5 @@ export function crearClienteSendPulse(cfg: ConfigSendPulse, deps: Partial<Depend
     return { ok: false, intentos: maxIntentos, error: sanitizarError(ultimoError) }
   }
 
-  return { ejecutarFlujo, enviarTexto, enviarPlantillaPorTelefono, enviarTextoPorTelefono }
+  return { ejecutarFlujo, enviarTexto, enviarPlantillaPorTelefono, enviarTextoPorTelefono, enviarBotonesPorTelefono, guardarVariable, pausarBot }
 }

@@ -26,6 +26,20 @@ async function stockActual(db: any): Promise<string | null> {
   return stockCache.texto
 }
 
+// Vendedor que consulta los DNI: sus mensajes al bot son respuestas (Aprobado / No aprobado), no consultas de clientes.
+let equipoCache: { telefono: string; url: string; token: string; vence: number } | null = null
+// deno-lint-ignore no-explicit-any
+async function equipo(db: any) {
+  if (equipoCache && equipoCache.vence > Date.now()) return equipoCache
+  const [{ data: cfg }, { data: tok }] = await Promise.all([
+    db.from('crm_config').select('clave, valor').in('clave', ['aviso_dni_telefono', 'aviso_dni_url']),
+    db.from('secretos_internos').select('valor').eq('clave', 'push_token').maybeSingle(),
+  ])
+  const v = Object.fromEntries((cfg ?? []).map((f: { clave: string; valor: unknown }) => [f.clave, String(f.valor ?? '')]))
+  equipoCache = { telefono: claveTelefono(v.aviso_dni_telefono ?? ''), url: v.aviso_dni_url ?? '', token: tok?.valor ?? '', vence: Date.now() + 5 * 60_000 }
+  return equipoCache
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: true }, 200) // SendPulse a veces prueba la URL con GET
 
@@ -57,8 +71,21 @@ Deno.serve(async (req) => {
 
   const filas = []
   const creados = new Map<string, string>()
+  const eq = await equipo(db)
+  const respuestas: Promise<unknown>[] = []
   for (const ev of eventosDelBody(body)) {
     const e = normalizar(ev)
+    if (e.tipo === 'mensaje_entrante' && eq.telefono.length >= 8 && e.telefono && claveTelefono(e.telefono) === eq.telefono) {
+      if (eq.url && eq.token) {
+        respuestas.push(fetch(eq.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-push-secret': eq.token },
+          body: JSON.stringify({ accion: 'respuesta', texto: e.texto, crudo: JSON.stringify(ev.info ?? {}).slice(0, 5000), contact_id: e.contact_id }),
+        }).catch((err) => console.error('No se pudo pasar la respuesta del vendedor', String(err))))
+      }
+      filas.push({ ...e, lead_id: null, raw: ev })
+      continue
+    }
     // Un mensaje que mandó un vendedor desde el CRM ya quedó guardado (autor humano) por enviar-mensaje:
     // SendPulse lo vuelve a avisar como saliente y no hay que duplicarlo.
     if (e.tipo === 'mensaje_saliente' && e.contact_id && e.texto) {
@@ -92,6 +119,7 @@ Deno.serve(async (req) => {
   }
 
   await stockEnCurso
+  await Promise.all(respuestas)
 
   if (filas.length) {
     const { error } = await db.from('agente_eventos').insert(filas)
