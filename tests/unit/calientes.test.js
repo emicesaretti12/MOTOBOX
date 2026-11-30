@@ -32,14 +32,15 @@ describe('alerta de leads calientes', () => {
   })
 })
 
-describe('datos nuevos primero', () => {
-  it('los marcados como datos nuevos van arriba aunque otros paguen de contado', () => {
+describe('orden de Listos para comprar', () => {
+  it('primero los que entraron hoy, aunque haya datos nuevos de otros días', () => {
+    const hoy = new Date(); hoy.setHours(10, 0, 0, 0)
     const r = ordenarCalientes([
-      { id: 'a', forma_pago: 'contado', caliente_at: '2026-11-29T10:00:00Z' },
-      { id: 'b', caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-29T09:00:00Z' },
-      { id: 'c', caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-29T11:00:00Z' },
+      { id: 'viejo', caliente_motivo: 'datos_nuevos', caliente_at: hoy.toISOString(), notas: 'escribió por WhatsApp el 1/1' },
+      { id: 'hoy-contado', forma_pago: 'contado', created_at: hoy.toISOString() },
+      { id: 'hoy', created_at: new Date(hoy.getTime() + 3600e3).toISOString() },
     ])
-    expect(r.map((l) => l.id)).toEqual(['c', 'b', 'a'])
+    expect(r.map((l) => l.id)).toEqual(['hoy-contado', 'hoy', 'viejo'])
   })
 })
 
@@ -57,11 +58,11 @@ describe('Listos con fecha y nombre', () => {
     expect(textoEntrada(f, new Date(2026, 10, 30, 10))).toBe('Entró el vie 27/11')
     expect(textoEntrada(new Date(2026, 10, 29, 9), new Date(2026, 10, 30, 10))).toBe('Entró ayer')
   })
-  it('agrupa los datos nuevos por día y deja el resto al final', () => {
+  it('agrupa por el día en que entraron', () => {
     const n = (d, id) => ({ id, caliente_motivo: 'datos_nuevos', caliente_at: '2026-11-30T03:00:00Z', notas: `escribió por WhatsApp el ${d}/11` })
-    const s = seccionesListos([n(29, 'a'), n(27, 'b'), n(29, 'c'), { id: 'd', created_at: '2026-11-27T12:00:00Z' }], new Date(2026, 10, 30, 10))
+    const s = seccionesListos([{ id: 'h', created_at: '2026-11-30T15:00:00Z' }, n(29, 'a'), n(29, 'c'), n(27, 'b'), { id: 'd', created_at: '2026-11-27T15:00:00Z' }], new Date(2026, 10, 30, 14))
     expect(s.map((x) => [x.titulo, x.leads.map((l) => l.id).join('')])).toEqual([
-      ['🆕 Datos nuevos · Ayer 29/11', 'ac'], ['🆕 Datos nuevos · Viernes 27/11', 'b'], ['Otros listos para comprar', 'd'],
+      ['Hoy 30/11', 'h'], ['Ayer 29/11', 'ac'], ['Viernes 27/11', 'bd'],
     ])
   })
 })

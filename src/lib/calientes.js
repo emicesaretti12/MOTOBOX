@@ -8,11 +8,13 @@ export function prioridadCaliente(l) {
   if (l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado') return 3
   return 4
 }
-// Los cargados a mano como "datos nuevos" (consultas que quedaron sin responder) van primero.
+// Los cargados a mano como "datos nuevos" (consultas que quedaron sin responder) llevan su etiqueta.
 export const esDatoNuevo = (l) => l?.caliente_motivo === 'datos_nuevos'
+// Primero los que entraron hoy, después ayer, etc. Dentro del mismo día, los más listos para comprar y los más recientes.
 export function ordenarCalientes(leads) {
+  const dia = (l) => { const f = fechaEntrada(l); return f ? new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() : 0 }
   const fecha = (l) => new Date(l.caliente_at || l.created_at || 0)
-  return [...leads].sort((a, b) => Number(esDatoNuevo(b)) - Number(esDatoNuevo(a)) || prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
+  return [...leads].sort((a, b) => dia(b) - dia(a) || prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
 }
 
 function primerNombre(n) {
@@ -81,20 +83,18 @@ export function tituloDia(fecha, ahora = new Date()) {
   return `${nombre} ${ddmm(d)}`
 }
 
-// Arma los bloques de "Listos para comprar": primero los datos nuevos separados por el día en que
-// escribieron (del más reciente al más viejo) y después el resto.
+// Arma los bloques de "Listos para comprar" por el día en que entraron (hoy, ayer, …), en el orden que ya traen.
 export function seccionesListos(leads, ahora = new Date()) {
-  const nuevos = leads.filter(esDatoNuevo)
-  const resto = leads.filter((l) => !esDatoNuevo(l))
-  if (!nuevos.length) return [{ clave: 'todos', titulo: null, leads }]
-  const porDia = new Map()
-  for (const l of [...nuevos].sort((a, b) => (fechaEntrada(b) ?? 0) - (fechaEntrada(a) ?? 0))) {
+  const secciones = []
+  for (const l of leads) {
     const f = fechaEntrada(l)
     const k = f ? inicio(f) : 0
-    if (!porDia.has(k)) porDia.set(k, { clave: `dia-${k}`, titulo: `🆕 Datos nuevos · ${f ? tituloDia(f, ahora) : 'sin fecha'}`, nuevos: true, leads: [] })
-    porDia.get(k).leads.push(l)
+    let sec = secciones[secciones.length - 1]
+    if (!sec || sec.k !== k) {
+      sec = { k, clave: `dia-${k}`, titulo: f ? tituloDia(f, ahora) : 'Sin fecha', nuevos: !!f && inicio(f) === inicio(new Date(ahora)), leads: [] }
+      secciones.push(sec)
+    }
+    sec.leads.push(l)
   }
-  const secciones = [...porDia.values()]
-  if (resto.length) secciones.push({ clave: 'resto', titulo: 'Otros listos para comprar', leads: resto })
   return secciones
 }
