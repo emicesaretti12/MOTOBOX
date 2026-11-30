@@ -10,6 +10,7 @@ export type LeadDni = {
   forma_pago?: string | null
   anticipo?: string | null
   bcra_situacion?: number | null
+  bcra_resultado?: string | null
   origen?: string | null
 }
 
@@ -58,7 +59,7 @@ export function textoAvisoDni(l: LeadDni, vendedor = '') {
     `👤 ${quien}${relacion && relacion !== 'titular' ? ` (es de un ${relacion})` : ''}`,
     detalle,
     '',
-    'Ya pasó el BCRA. Cuando tengas la respuesta tocá un botón 👇',
+    `${l.bcra_resultado === 'apto' ? 'Ya pasó el BCRA. ' : ''}Cuando tengas la respuesta tocá un botón 👇`,
   ].join('\n')
 }
 

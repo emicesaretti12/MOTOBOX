@@ -10,13 +10,14 @@ describe('aviso de DNI al vendedor', () => {
     expect(telefonoWhatsApp('')).toBe(null)
   })
   it('arma el pedido de consulta', () => {
-    const t = textoAvisoDni({ id: 'abc', nombre: 'Melina', telefono: '5493511234567', dni: '41322592', dni_titular_relacion: 'titular', forma_pago: 'cuotas', modelo_interes: 'Keller Crono 110 Full', bcra_situacion: 1 }, 'Mauricio Barbosa')
+    const t = textoAvisoDni({ id: 'abc', nombre: 'Melina', telefono: '5493511234567', dni: '41322592', dni_titular_relacion: 'titular', forma_pago: 'cuotas', modelo_interes: 'Keller Crono 110 Full', bcra_situacion: 1, bcra_resultado: 'apto' }, 'Mauricio Barbosa')
     expect(t).toMatch(/^¡Hola Mauricio! 👋 ¿Me consultás este DNI en la financiera\?/)
     expect(t).toContain('🪪 *41322592*')
     expect(t).toContain('👤 Melina\n')
     expect(t).toContain('🏍️ Keller Crono 110 Full')
     expect(t).toContain('💳 cuotas con DNI')
-    expect(t).toMatch(/tocá un botón 👇$/)
+    expect(t).toMatch(/Ya pasó el BCRA. Cuando tengas la respuesta tocá un botón 👇$/)
+    expect(textoAvisoDni({ id: 'x', dni: '1', forma_pago: 'tarjeta' })).toMatch(/\nCuando tengas la respuesta/)
   })
   it('aclara cuando el DNI es de un familiar y si no hay nombre', () => {
     const t = textoAvisoDni({ id: 'x', nombre: 'Sin nombre (whatsapp)', dni: '30111222', dni_titular_relacion: 'familiar', anticipo: '300 mil' })

@@ -1,7 +1,7 @@
 // Supabase Edge Function: aviso-vendedor
 //
 // 1) Aviso (body { lead_id }): la llama la base (trigger trg_leads_aviso_dni, migración 032) cuando un DNI pasa la
-//    precalificación del BCRA. Le pide por WhatsApp al vendedor que consulta los DNI (crm_config.aviso_dni_telefono)
+//    precalificación del BCRA (o entra a la cola de verificación sin BCRA, p. ej. con tarjeta). Le pide por WhatsApp al vendedor que consulta los DNI (crm_config.aviso_dni_telefono)
 //    que lo consulte en la financiera, con dos botones: "Aprobado" y "No aprobado". También dispara el aviso push.
 // 2) Respuesta (body { accion: 'respuesta', texto, crudo, contact_id }): la llama sendpulse-eventos cuando ese vendedor
 //    contesta. Aprobado -> el lead queda aprobado y asignado a él, y le pasa el contacto para que le hable.
@@ -50,7 +50,8 @@ async function nombreVendedor(id: unknown): Promise<string> {
 
 async function avisar(leadId: string, cfg: Record<string, unknown>) {
   const { data: lead } = await db.from('leads').select(CAMPOS).eq('id', leadId).maybeSingle()
-  if (!lead || lead.bcra_resultado !== 'apto' || !lead.dni) return json({ ok: true, omitido: 'sin DNI apto' })
+  // Todo DNI que entra a la cola de verificación (pendiente). Los que el BCRA descartó no llegan acá.
+  if (!lead || !lead.dni || (lead.estado_dni !== 'pendiente' && lead.bcra_resultado !== 'apto') || lead.bcra_resultado === 'no_apto') return json({ ok: true, omitido: 'sin DNI para consultar' })
 
   const { data: tokenPush } = await db.from('secretos_internos').select('valor').eq('clave', 'push_token').maybeSingle()
   if (cfg.push_url && tokenPush?.valor) {
