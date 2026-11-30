@@ -4,11 +4,27 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { normalizar, eventosDelBody, claveTelefono, leadDesdeEvento, esRespuestaAPublicacion } from './eventos.ts'
+import { crearClienteSendPulse } from './sendpulse.ts'
+import { textoStock } from './stock.ts'
 
 const json = (payload: unknown, status: number) =>
   new Response(JSON.stringify(payload), { status, headers: { 'Content-Type': 'application/json' } })
 
 let tokenCache: string | null = null
+
+// Stock real del inventario para Valen: se guarda en la variable {{stock}} de cada contacto que escribe.
+const env = (n: string) => (Deno.env.get(n) ?? '').trim()
+const sendpulse = crearClienteSendPulse({ apiUrl: env('SENDPULSE_API_URL'), clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET'), timeoutMs: 6000, esperasMs: [] })
+let stockCache: { texto: string; vence: number } | null = null
+const stockPorContacto = new Map<string, number>()
+// deno-lint-ignore no-explicit-any
+async function stockActual(db: any): Promise<string | null> {
+  if (stockCache && stockCache.vence > Date.now()) return stockCache.texto
+  const { data, error } = await db.from('inventario_motos').select('marca, modelo, color').eq('estado', 'disponible').eq('visible_web', true).order('marca').order('modelo')
+  if (error) return stockCache?.texto ?? null
+  stockCache = { texto: textoStock(data ?? []), vence: Date.now() + 5 * 60_000 }
+  return stockCache.texto
+}
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: true }, 200) // SendPulse a veces prueba la URL con GET
@@ -24,6 +40,20 @@ Deno.serve(async (req) => {
 
   let body: unknown
   try { body = await req.json() } catch { return json({ error: 'JSON inválido' }, 400) }
+
+  // A cada contacto que escribe se le actualiza {{stock}} (como mucho cada 10 minutos por contacto). Arranca primero
+  // y en paralelo para que el agente de SendPulse ya lo tenga cuando responde.
+  const entrantes = eventosDelBody(body).map(normalizar).filter((e) => e.tipo === 'mensaje_entrante' && e.contact_id
+    && (e.canal === 'whatsapp' || e.canal === 'instagram') && (stockPorContacto.get(e.contact_id) ?? 0) < Date.now() - 10 * 60_000)
+  const stockEnCurso = entrantes.length ? (async () => {
+    const texto = await stockActual(db)
+    if (!texto) return
+    await Promise.all(entrantes.map(async (e) => {
+      stockPorContacto.set(e.contact_id!, Date.now())
+      const r = await sendpulse.guardarVariable(e.contact_id!, 'stock', texto, e.canal as 'whatsapp' | 'instagram')
+      if (!r.ok) console.error('No se pudo guardar el stock en SendPulse', r.error)
+    }))
+  })().catch(() => {}) : Promise.resolve()
 
   const filas = []
   const creados = new Map<string, string>()
@@ -60,6 +90,8 @@ Deno.serve(async (req) => {
     const raw = JSON.stringify(ev)
     filas.push({ ...e, lead_id: leadId, raw: raw.length > 20000 ? { recortado: true, title: ev.title } : ev })
   }
+
+  await stockEnCurso
 
   if (filas.length) {
     const { error } = await db.from('agente_eventos').insert(filas)
