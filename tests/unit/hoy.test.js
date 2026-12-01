@@ -155,15 +155,20 @@ describe('cómo paga y asunto', () => {
   })
 })
 
-describe('cuotas con DNI', () => {
+describe('DNI sin aprobar', () => {
   it('no van a Listos hasta que la financiera aprueba el DNI', () => {
     const nuevo = { estado: 'nuevo', prioridad: 'alta', created_at: new Date(AHORA.getTime() - 3600e3).toISOString() }
     const pendiente = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'pendiente', bcra_resultado: 'apto', caliente_at: hace(1) })
     const rechazado = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'rechazado', bcra_resultado: 'no_apto' })
     const aprobado = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'aprobado', caliente_at: hace(1) })
-    const tarjeta = L({ ...nuevo, forma_pago: 'tarjeta', estado_dni: 'pendiente' })
-    expect(claves([pendiente, rechazado, aprobado, tarjeta])).toEqual({
-      calientes: expect.arrayContaining([aprobado.id, tarjeta.id]), verificando: [pendiente.id], otra_opcion: [rechazado.id],
+    const tarjeta = L({ ...nuevo, forma_pago: 'tarjeta' })
+    // Un DNI sin verificar tampoco es "listo para comprar", aunque diga que paga con tarjeta o contado.
+    const tarjetaDni = L({ ...nuevo, forma_pago: 'tarjeta', estado_dni: 'pendiente' })
+    const contadoRechazado = L({ ...nuevo, forma_pago: 'contado', estado_dni: 'rechazado' })
+    expect(claves([pendiente, rechazado, aprobado, tarjeta, tarjetaDni, contadoRechazado])).toEqual({
+      calientes: expect.arrayContaining([aprobado.id, tarjeta.id]),
+      verificando: expect.arrayContaining([pendiente.id, tarjetaDni.id]),
+      otra_opcion: expect.arrayContaining([rechazado.id, contadoRechazado.id]),
     })
   })
 })

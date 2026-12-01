@@ -31,10 +31,12 @@ export function esCaliente(l) {
   return !!l.caliente_at || ['contado', 'tarjeta', 'anticipo_cuotas'].includes(l.forma_pago) || l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado'
 }
 
-// Quiere financiar con DNI (cuotas o anticipo + cuotas) y el DNI todavía no está aprobado por la financiera:
-// no es un "listo para comprar" hasta que se verifique.
+// DNI que la financiera todavía no aprobó: quiere financiar con DNI (cuotas o anticipo + cuotas), o pasó un DNI
+// que está en verificación o salió rechazado (aunque diga que paga con tarjeta o contado).
+// No es un "listo para comprar" hasta que se verifique.
 export function financiaSinAprobar(l) {
-  return ['cuotas', 'anticipo_cuotas'].includes(l.forma_pago) && l.estado_dni !== 'aprobado'
+  if (l.estado_dni === 'aprobado') return false
+  return ['cuotas', 'anticipo_cuotas'].includes(l.forma_pago) || ['pendiente', 'rechazado'].includes(l.estado_dni) || l.bcra_resultado === 'no_apto'
 }
 const dniEnVerificacion = (l) => financiaSinAprobar(l) && l.estado_dni === 'pendiente' && l.bcra_resultado !== 'no_apto'
 const dniNoAprobado = (l) => financiaSinAprobar(l) && (l.estado_dni === 'rechazado' || l.bcra_resultado === 'no_apto')
@@ -95,9 +97,9 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Los que entraron y nadie contactó todavía. Los que quieren cuotas con DNI aparecen acá recién cuando la financiera aprueba el DNI.', leads: calientes },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Los que entraron y nadie contactó todavía. Los que pasaron un DNI aparecen acá recién cuando la financiera lo aprueba.', leads: calientes },
     { clave: 'aprobados', titulo: 'Crédito aprobado', ayuda: 'Ya pueden sacar la moto en cuotas y nadie los contactó.', leads: aprobados },
-    { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Quieren cuotas con DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe pasan a Listos para comprar.', leads: verificando },
+    { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Pasaron un DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe pasan a Listos para comprar.', leads: verificando },
     { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles de nuevo hoy.', leads: volver },
     { clave: 'otra_opcion', titulo: 'DNI no aprobado', ayuda: 'No les salió el crédito con DNI. Ofreceles tarjeta, anticipo + tarjeta o el DNI de un familiar.', leads: otraOpcion },
     { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Interesados que ya contactaste y llevan más de 2 días sin novedades.', leads: enfriando },
