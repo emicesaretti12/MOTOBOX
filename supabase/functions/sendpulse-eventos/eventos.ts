@@ -139,17 +139,25 @@ export function esRespuestaAPublicacion(ev: Record<string, unknown>): boolean {
 
 const NO_ES_CONSULTA = /\b(entradas?|campeonato|ccv|aut[oó]dromo|cabalen|sorteo|historia|particip(o|ar|ando)|story)\b/i
 const SALUDO = /^(hola+|holis|buenas+|buen(os|as)? (d[ií]as?|tardes?|noches?)|hey|que tal|qu[eé] onda|como (estas|andan|va)|gracias)[\s!.,¡¿?]*$/i
+// Respuestas automáticas de otras empresas y gente que viene a vender un servicio: nunca son clientes.
+const NO_ES_CLIENTE = /(en qu[eé] (te |le |los )?(podemos|puedo) ayudar|c[oó]mo (te |le |los )?(podemos|puedo) ayudar|gracias por (comunicarte|escribirnos|contactarte|contactarnos|tu mensaje|su mensaje)|(mensaje|respuesta) autom[aá]tica|te (responderemos|contestaremos)|a la brevedad|editor(a)? de (videos?|contenido)|community manager|media ?kit|ofrecemos|nuestros servicios|franquicia|colaboraci[oó]n|canje|pauta|propuesta (comercial|publicitaria)|presentarles una propuesta)/i
+// Algo que diga que busca una moto. Sin esto, un mensaje que no vino de un anuncio no es una consulta
+// (un "jajaja" o un "muy bueno" después de responder una historia, por ejemplo).
+const INTENCION = /(moto|0 ?km|cero ?kil|precio|cu[aá]nto|cuesta|\bsale\b|valor|cuota|financ|contado|efectivo|tarjeta|\bdni\b|\bd\.+ ?n\.* ?i\b|cr[eé]dito|anticipo|entrega|permuta|usad[ao]|disponib|stock|\btienen\b|ten[eé]s|modelo|keller|honda|gilera|motomel|yamaha|corven|zanella|siam|bajaj|mondial|beta|benelli|wave|biz|smash|tornado|crono|stratus|\bxr\b|glh|\bfz\b|sirius|\b(110|125|150|190|200|250|300)\b|\binfo|consult|compr|quiero|quisiera|gustar[ií]a|interes(a|ad)|asesor|horario|direcci[oó]n|d[oó]nde (est[aá]n|quedan)|\blocal\b|requisito|recibo|sueldo|papeles|patent|garant[ií]a)/i
 
 export function pareceConsulta(e: Evento, respuestaAPublicacion = false): boolean {
   const t = (e.texto ?? '').trim()
   const limpio = t.replace(/@[\w.]+/g, '').replace(/\[(Imagen|Video|Audio|Sticker|Documento|Ubicación)\]/g, '')
     .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]/gu, '').replace(/[\s!.,¡¿?…]+/g, ' ').trim()
   if (!limpio) return false // vacío, solo emojis, menciones o adjuntos
-  if (NO_ES_CONSULTA.test(t)) return false
-  // Un "Hola" suelto se carga recién cuando diga qué busca, salvo que venga de un anuncio.
-  if (SALUDO.test(limpio) && !e.anuncio_id && !e.ctwa_clid) return false
-  if (respuestaAPublicacion && !/(precio|cuota|financ|contado|tarjeta|moto|keller|honda|wave|crono|stratus|dni|cu[aá]nto|sale|valor)/i.test(t)) return false
-  return true
+  if (NO_ES_CONSULTA.test(t) || NO_ES_CLIENTE.test(t)) return false
+  const desdeAnuncio = !!(e.anuncio_id || e.ctwa_clid)
+  // Desde un anuncio alcanza con escribir (aunque sea "Hola"); si no, tiene que decir qué busca.
+  if (desdeAnuncio && !respuestaAPublicacion) return true
+  // WhatsApp manda así el mensaje de un anuncio que no puede mostrar: es alguien que tocó el anuncio.
+  if (e.canal === 'whatsapp' && /^this message is unavailable/i.test(t)) return true
+  if (SALUDO.test(limpio)) return false
+  return INTENCION.test(t)
 }
 
 // Lead que se carga apenas alguien hace una consulta (sin esperar a que el bot junte los datos).

@@ -82,6 +82,18 @@ describe('lead apenas escribe', () => {
     expect(pareceConsulta({ ...base, texto: 'Que lindo!' }, true)).toBe(false)
     expect(pareceConsulta({ ...base, texto: 'Cuánto sale la crono?' }, true)).toBe(true)
   })
+  it('sin anuncio tiene que decir que busca una moto: risas, felicitaciones y respuestas automáticas no son leads', () => {
+    const t = (texto) => pareceConsulta({ ...base, anuncio_id: null, ctwa_clid: null, texto })
+    for (const x of ['Jajajaja es muy bueno', 'Muy buenooo jajaja', '😂', 'Felicitaciones 👏🏼👏🏼❤️❤️', 'Qué lindo', 'Excelente!!',
+      '¡Hola! ¿Cómo podemos ayudarte?', 'Hola que tal, están buscando un editor de videos?', 'Gracias por comunicarte con nosotros, te responderemos a la brevedad',
+      'Hola! Te ofrecemos nuestros servicios de marketing', 'Franquicias CrediApp: sumate']) expect(t(x)).toBe(false)
+    for (const x of ['¡Hola! Quiero más información', 'Hola Motobox! Quiero consultar por motos 0km', 'Hola si me interesa', 'Reciben moto usada',
+      'Hola quera saber precio y tipo de financiamiento', 'Con el d.. N. I', 'Tienen la Honda Wave?', 'Dónde están ubicados?']) expect(t(x)).toBe(true)
+    // Desde un anuncio alcanza con saludar, pero una respuesta automática de otra empresa no pasa.
+    expect(pareceConsulta({ ...base, texto: 'Buenas', anuncio_id: '1' })).toBe(true)
+    expect(pareceConsulta({ ...base, texto: '¡Hola! ¿En qué podemos ayudarte?', ctwa_clid: 'x' })).toBe(false)
+    expect(pareceConsulta({ ...base, texto: 'Te escribo de una radio, nos encantaría presentarles una propuesta de pauta publicitaria', anuncio_id: '1' })).toBe(false)
+  })
   it('no crea nada con mensajes salientes o sin contacto', () => {
     expect(leadDesdeEvento({ ...base, tipo: 'mensaje_saliente' })).toBe(null)
     expect(leadDesdeEvento({ ...base, contact_id: null })).toBe(null)
