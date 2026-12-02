@@ -119,7 +119,13 @@ Deno.serve(async (req) => {
   }
 
   await stockEnCurso
-  await Promise.all(respuestas)
+  // Las respuestas al vendedor (asistente) pueden tardar unos segundos: se terminan en segundo plano para que
+  // SendPulse no corte el webhook y lo reintente (eso duplicaría los mensajes).
+  const enCurso = Promise.all(respuestas)
+  // deno-lint-ignore no-explicit-any
+  const runtime = (globalThis as any).EdgeRuntime
+  if (runtime?.waitUntil) runtime.waitUntil(enCurso)
+  else await enCurso
 
   if (filas.length) {
     const { error } = await db.from('agente_eventos').insert(filas)
