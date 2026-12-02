@@ -16,17 +16,23 @@ import {
   textoAvisoDni, textoAvisoDniSinBotones, botonesDni, telefonoWhatsApp, fueraDeVentana, leerRespuesta,
   textoAprobadoVendedor, textoRechazadoVendedor, textoPedirOtroDni,
 } from './logica.ts'
+import {
+  intencion, armarDia, textoHoy, textoLista, textoResumen, textoMenu, botonesMenu, inicioDelDia, type LeadAsistente,
+} from './asistente.ts'
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
 const sendpulse = crearClienteSendPulse({ apiUrl: env('SENDPULSE_API_URL'), clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET') })
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { 'Content-Type': 'application/json' } })
 const ahoraAR = () => new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Cordoba' })
+const CAMPOS_DIA = 'id, nombre, telefono, modelo_interes, forma_pago, estado, estado_dni, bcra_resultado, created_at, caliente_at, ' +
+  'caliente_atendido_at, caliente_motivo, fecha_agenda, proximo_contacto_at, ultimo_contacto_at, contacto_intentos, duplicado_de'
 const CAMPOS = 'id, nombre, telefono, dni, dni_titular_relacion, modelo_interes, forma_pago, anticipo, bcra_situacion, bcra_resultado, estado_dni, origen, notas, sendpulse_contact_id'
 
 async function config() {
   const { data } = await db.from('crm_config').select('clave, valor')
-    .in('clave', ['aviso_dni_activo', 'aviso_dni_telefono', 'aviso_dni_vendedor_id', 'whatsapp_bot_id', 'push_url'])
+    .in('clave', ['aviso_dni_activo', 'aviso_dni_telefono', 'aviso_dni_vendedor_id', 'whatsapp_bot_id', 'push_url',
+      'aviso_plantilla', 'aviso_plantilla_idioma', 'aviso_plantilla_ultima'])
   return Object.fromEntries((data ?? []).map((f) => [f.clave, f.valor])) as Record<string, unknown>
 }
 
@@ -65,22 +71,145 @@ async function avisar(leadId: string, cfg: Record<string, unknown>) {
     return json({ ok: true, whatsapp: 'no configurado' })
   }
   const vendedor = await nombreVendedor(cfg.aviso_dni_vendedor_id)
-  await db.from('avisos_dni').insert({ lead_id: lead.id, telefono, dni: lead.dni })
+  const { data: aviso } = await db.from('avisos_dni').insert({ lead_id: lead.id, telefono, dni: lead.dni }).select('id').single()
 
-  // Valen no le contesta al vendedor mientras hay DNIs pendientes (si no, le respondería a los botones como a un cliente).
+  // Valen no le contesta al vendedor (si no, le respondería a los botones como a un cliente).
   const contacto = await contactoDe(telefono)
-  if (contacto) await sendpulse.pausarBot(contacto, 1440)
+  if (contacto) await pausarValen(contacto)
 
+  const envio = await mandarAviso(lead, vendedor, botId, telefono)
+  if (envio.ok && aviso) await db.from('avisos_dni').update({ entregado_at: new Date().toISOString() }).eq('id', aviso.id)
+  let resultado = envio.ok ? 'enviado'
+    : fueraDeVentana(envio.error) ? 'en espera: el vendedor no le escribió al WhatsApp de Motobox en las últimas 24 h. Le llega apenas escriba cualquier cosa'
+    : `no llegó (${envio.error})`
+  if (!envio.ok && fueraDeVentana(envio.error)) resultado += await despertar(cfg, botId, telefono)
+  await anotar(lead, `Aviso por WhatsApp para consultar el DNI: ${resultado}`)
+  return json({ ok: true, whatsapp: resultado })
+}
+
+async function mandarAviso(lead: Record<string, unknown> & { id: string }, vendedor: string, botId: string, telefono: string) {
   let envio = await sendpulse.enviarBotonesPorTelefono(botId, telefono, textoAvisoDni(lead, vendedor), botonesDni(lead.id))
   if (!envio.ok && !fueraDeVentana(envio.error)) {
     console.error('Botones no aceptados, se manda texto', envio.error)
     envio = await sendpulse.enviarTextoPorTelefono(botId, telefono, textoAvisoDniSinBotones(lead, vendedor))
   }
-  const resultado = envio.ok ? 'enviado'
-    : fueraDeVentana(envio.error) ? 'no llegó: el vendedor no le escribió al WhatsApp de Motobox en las últimas 24 h'
-    : `no llegó (${envio.error})`
-  await anotar(lead, `Aviso por WhatsApp para consultar el DNI: ${resultado}`)
-  return json({ ok: true, whatsapp: resultado })
+  return envio
+}
+
+// Valen pausado para el vendedor: una semana, y se renueva cada vez que escribe.
+async function pausarValen(contacto: string) {
+  const r = await sendpulse.pausarBot(contacto, 10080)
+  if (!r.ok) await sendpulse.pausarBot(contacto, 1440)
+}
+
+// Fuera de las 24 h el texto libre no llega. Si hay una plantilla aprobada (crm_config.aviso_plantilla), se le manda
+// una vez cada 20 h para que toque el botón: eso abre la ventana y le llegan los DNI en espera. La cobra Meta.
+async function despertar(cfg: Record<string, unknown>, botId: string, telefono: string): Promise<string> {
+  const plantilla = String(cfg.aviso_plantilla ?? '').trim()
+  if (!plantilla) return ''
+  const ultima = Date.parse(String(cfg.aviso_plantilla_ultima ?? ''))
+  if (Number.isFinite(ultima) && Date.now() - ultima < 20 * 36e5) return ' (ya se le mandó la plantilla para que abra el chat)'
+  const r = await sendpulse.enviarPlantillaPorTelefono(botId, telefono, plantilla, String(cfg.aviso_plantilla_idioma ?? 'es_AR'))
+  if (r.ok) {
+    await db.from('crm_config').update({ valor: new Date().toISOString() }).eq('clave', 'aviso_plantilla_ultima')
+    return ' (se le mandó la plantilla para que abra el chat)'
+  }
+  console.error('No se pudo mandar la plantilla', r.error)
+  return ` (la plantilla tampoco salió: ${r.error})`
+}
+
+// Los avisos que no llegaron por la regla de las 24 h se mandan apenas el vendedor escribe.
+async function entregarEnEspera(cfg: Record<string, unknown>, botId: string, telefono: string, todos = false) {
+  let q = db.from('avisos_dni').select('id, lead_id').is('resultado', null)
+    .gte('enviado_at', new Date(Date.now() - 14 * 24 * 36e5).toISOString()).order('enviado_at', { ascending: true }).limit(8)
+  if (!todos) q = q.is('entregado_at', null)
+  const { data: avisos } = await q
+  const vendedor = await nombreVendedor(cfg.aviso_dni_vendedor_id)
+  let enviados = 0
+  const vistos = new Set<string>()
+  for (const a of avisos ?? []) {
+    if (vistos.has(a.lead_id)) continue
+    vistos.add(a.lead_id)
+    const { data: lead } = await db.from('leads').select(CAMPOS).eq('id', a.lead_id).maybeSingle()
+    if (!lead || lead.estado_dni === 'aprobado' || lead.estado_dni === 'rechazado') {
+      await db.from('avisos_dni').update({ entregado_at: new Date().toISOString() }).eq('id', a.id)
+      continue
+    }
+    const r = await mandarAviso(lead, vendedor, botId, telefono)
+    if (!r.ok) break
+    enviados++
+    await db.from('avisos_dni').update({ entregado_at: new Date().toISOString() }).eq('id', a.id)
+  }
+  return enviados
+}
+
+async function leadsDelDia(): Promise<LeadAsistente[]> {
+  const { data, error } = await db.from('leads').select(CAMPOS_DIA).in('estado', ['nuevo', 'contactado', 'en_negociacion'])
+    .is('duplicado_de', null).gte('updated_at', new Date(Date.now() - 45 * 24 * 36e5).toISOString()).limit(2000)
+  if (error) console.error('No se pudieron leer los leads', error.message)
+  return (data ?? []) as unknown as LeadAsistente[]
+}
+
+// El vendedor le escribió al número de Motobox: le contesta el asistente (nunca Valen).
+async function asistente(body: Record<string, unknown>, cfg: Record<string, unknown>) {
+  const telefono = telefonoWhatsApp(String(cfg.aviso_dni_telefono ?? ''))
+  const botId = String(cfg.whatsapp_bot_id ?? '')
+  if (!telefono || !botId) return json({ ok: true, omitido: 'sin vendedor configurado' })
+  if (body.contact_id) await pausarValen(String(body.contact_id))
+  const nombre = (await nombreVendedor(cfg.aviso_dni_vendedor_id)).split(/\s+/)[0] ?? ''
+  const enEspera = await entregarEnEspera(cfg, botId, telefono)
+
+  // Botones Aprobado / No aprobado, o "aprobado" escrito a mano.
+  if (leerRespuesta(String(body.texto ?? ''), String(body.crudo ?? ''))) return await responder(body, cfg)
+
+  const quiere = intencion(String(body.texto ?? ''))
+  const decir = (texto: string) => sendpulse.enviarTextoPorTelefono(botId, telefono, texto)
+  if (quiere === 'gracias') { await decir('¡De nada! 💪 Cualquier cosa escribime *Hoy* o *DNI*.'); return json({ ok: true, intencion: quiere }) }
+  if (quiere === 'menu') {
+    if (enEspera) return json({ ok: true, intencion: 'avisos en espera', enviados: enEspera })
+    const r = await sendpulse.enviarBotonesPorTelefono(botId, telefono, textoMenu(nombre), botonesMenu)
+    if (!r.ok) await decir(textoMenu(nombre))
+    return json({ ok: true, intencion: quiere })
+  }
+  if (quiere === 'dni') {
+    const reenviados = enEspera ? 0 : await entregarEnEspera(cfg, botId, telefono, true)
+    if (!enEspera && !reenviados) await decir('No hay ningún DNI esperando que lo consultes 👍 Cuando entre uno te lo mando al toque.')
+    return json({ ok: true, intencion: quiere, enviados: enEspera + reenviados })
+  }
+
+  const ahora = new Date()
+  const leads = await leadsDelDia()
+  const dia = armarDia(leads, ahora)
+  let texto = ''
+  if (quiere === 'hoy') texto = textoHoy(dia, nombre)
+  else if (quiere === 'citas') texto = textoLista('📅 *Citas de hoy*', dia.citas, 'Hoy no hay citas agendadas 📅', (l) => (l.fecha_agenda ? new Date(l.fecha_agenda).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Cordoba', hour: '2-digit', minute: '2-digit' }) : ''))
+  else if (quiere === 'seguimientos') texto = textoLista('🔁 *Seguimientos para hoy*', dia.seguimientos, 'Hoy no tenés seguimientos pendientes 👌')
+  else if (quiere === 'nuevos') {
+    const hoy0 = inicioDelDia(ahora)
+    const nuevos = leads.filter((l) => l.created_at && Date.parse(l.created_at) >= hoy0).sort((a, b) => Date.parse(b.created_at!) - Date.parse(a.created_at!))
+    texto = textoLista('🆕 *Entraron hoy*', nuevos, 'Hoy todavía no entró nadie nuevo.')
+  } else {
+    const hoy0 = inicioDelDia(ahora)
+    const { count } = await db.from('avisos_dni').select('id', { count: 'exact', head: true }).is('resultado', null)
+      .gte('enviado_at', new Date(Date.now() - 14 * 24 * 36e5).toISOString())
+    texto = textoResumen(dia, leads.filter((l) => l.created_at && Date.parse(l.created_at) >= hoy0).length, count ?? 0)
+  }
+  const r = await decir(texto)
+  if (!r.ok) console.error('El asistente no pudo responder', r.error)
+  return json({ ok: r.ok, intencion: quiere })
+}
+
+// Resumen de la mañana (lo dispara el cron). Si el vendedor no escribió en 24 h, va la plantilla (si hay).
+async function resumenDiario(cfg: Record<string, unknown>) {
+  const telefono = telefonoWhatsApp(String(cfg.aviso_dni_telefono ?? ''))
+  const botId = String(cfg.whatsapp_bot_id ?? '')
+  if (!telefono || !botId) return json({ ok: true, omitido: 'sin vendedor configurado' })
+  const nombre = (await nombreVendedor(cfg.aviso_dni_vendedor_id)).split(/\s+/)[0] ?? ''
+  const texto = `☀️ ¡Buen día! ${textoHoy(armarDia(await leadsDelDia()), nombre)}`
+  const r = await sendpulse.enviarTextoPorTelefono(botId, telefono, texto)
+  if (r.ok) return json({ ok: true, enviado: true })
+  const extra = fueraDeVentana(r.error) ? await despertar(cfg, botId, telefono) : ''
+  return json({ ok: true, enviado: false, error: r.error, plantilla: extra })
 }
 
 // SendPulse cambia el id de los botones por uno propio (base64 con el element_id). Con ese element_id se busca el
@@ -163,6 +292,7 @@ Deno.serve(async (req) => {
 
   const cfg = await config()
   if (cfg.aviso_dni_activo !== true && cfg.aviso_dni_activo !== 'true') return json({ ok: true, omitido: 'apagado' })
-  if (body.accion === 'respuesta') return await responder(body, cfg)
+  if (body.accion === 'respuesta') return await asistente(body, cfg)
+  if (body.accion === 'resumen_diario') return await resumenDiario(cfg)
   return await avisar(String(body.lead_id ?? ''), cfg)
 })
