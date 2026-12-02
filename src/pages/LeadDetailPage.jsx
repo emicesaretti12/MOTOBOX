@@ -11,6 +11,7 @@ import ChatLead from '../components/ChatLead'
 import { FORMA_PAGO_LABELS, nivelPuntaje } from '../lib/verificacion'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { primerMensaje } from '../lib/calientes'
+import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
 const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
 const TIPO_LABELS = { llamada: 'Llamada', whatsapp: 'WhatsApp', email: 'Email', visita: 'Visita', otro: 'Otro' }
@@ -109,7 +110,7 @@ export default function LeadDetailPage() {
   }
 
   function openEdit() {
-    setEditForm({ nombre: lead.nombre || '', telefono: lead.telefono || '', email: lead.email || '', modelo_interes: lead.modelo_interes || '', origen: lead.origen || 'presencial', estado: lead.estado || 'nuevo', vendedor_asignado: lead.vendedor_asignado || '', presupuesto_estimado: lead.presupuesto_estimado || '', fecha_agenda: lead.fecha_agenda ? lead.fecha_agenda.slice(0, 16) : '', notas: lead.notas || '' })
+    setEditForm({ nombre: lead.nombre || '', telefono: lead.telefono || '', email: lead.email || '', modelo_interes: lead.modelo_interes || '', origen: lead.origen || 'presencial', estado: lead.estado || 'nuevo', vendedor_asignado: lead.vendedor_asignado || '', presupuesto_estimado: lead.presupuesto_estimado || '', fecha_agenda: aInputLocal(lead.fecha_agenda), notas: lead.notas || '' })
     setShowEditModal(true)
   }
 
@@ -117,7 +118,7 @@ export default function LeadDetailPage() {
     e.preventDefault()
     setSaving(true)
     try {
-      const updates = { ...editForm, vendedor_asignado: editForm.vendedor_asignado || null, presupuesto_estimado: editForm.presupuesto_estimado ? Number(editForm.presupuesto_estimado) : null, fecha_agenda: editForm.fecha_agenda || null }
+      const updates = { ...editForm, vendedor_asignado: editForm.vendedor_asignado || null, presupuesto_estimado: editForm.presupuesto_estimado ? Number(editForm.presupuesto_estimado) : null, fecha_agenda: citaParaGuardar(editForm.fecha_agenda, lead.fecha_agenda) }
       // Empleado no puede modificar teléfono
       if (!isAdmin && lead.telefono) updates.telefono = lead.telefono
       const changes = []
