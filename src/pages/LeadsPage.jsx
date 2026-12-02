@@ -7,6 +7,7 @@ import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Tras
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
 import ParaRecuperar from '../components/ParaRecuperar'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
+import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
 const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
 const ORIGEN_LABELS = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', presencial: 'Presencial', referido: 'Referido', otro: 'Otro' }
@@ -118,7 +119,7 @@ export default function LeadsPage() {
         modelo_interes: lead.modelo_interes || '', origen: lead.origen || 'presencial',
         estado: lead.estado || 'nuevo', vendedor_asignado: lead.vendedor_asignado || '',
         presupuesto_estimado: lead.presupuesto_estimado || '',
-        fecha_agenda: lead.fecha_agenda ? lead.fecha_agenda.slice(0, 16) : '', notas: lead.notas || ''
+        fecha_agenda: aInputLocal(lead.fecha_agenda), notas: lead.notas || ''
       })
     } else {
       setEditingLead(null)
@@ -131,7 +132,7 @@ export default function LeadsPage() {
     e.preventDefault()
     setSaving(true)
     try {
-      const payload = { ...formData, vendedor_asignado: formData.vendedor_asignado || null, presupuesto_estimado: formData.presupuesto_estimado ? Number(formData.presupuesto_estimado) : null, fecha_agenda: formData.fecha_agenda || null }
+      const payload = { ...formData, vendedor_asignado: formData.vendedor_asignado || null, presupuesto_estimado: formData.presupuesto_estimado ? Number(formData.presupuesto_estimado) : null, fecha_agenda: citaParaGuardar(formData.fecha_agenda, editingLead?.fecha_agenda) }
 
       // Empleado no puede modificar teléfono si está editando
       if (!isAdmin && editingLead && editingLead.telefono) {

@@ -172,3 +172,19 @@ describe('DNI sin aprobar', () => {
     })
   })
 })
+
+import { aInputLocal, citaParaGuardar } from '../../src/lib/fechas'
+describe('cita del formulario de escritorio', () => {
+  const ahora = new Date('2026-12-01T15:55:00Z')
+  it('una cita para este mismo momento no se guarda (era el clic al marcar contactado)', () => {
+    expect(citaParaGuardar(aInputLocal(ahora.toISOString()), null, ahora)).toBe(null)
+  })
+  it('una cita de verdad se guarda con zona horaria', () => {
+    const manana = new Date('2026-12-02T13:00:00Z')
+    expect(citaParaGuardar(aInputLocal(manana.toISOString()), null, ahora)).toBe(manana.toISOString())
+  })
+  it('si no se toca, queda igual', () => {
+    expect(citaParaGuardar(aInputLocal('2026-12-05T14:00:00+00:00'), '2026-12-05T14:00:00+00:00', ahora)).toBe('2026-12-05T14:00:00+00:00')
+    expect(citaParaGuardar('', '2026-12-05T14:00:00+00:00', ahora)).toBe(null)
+  })
+})
