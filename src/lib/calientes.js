@@ -83,10 +83,18 @@ export function tituloDia(fecha, ahora = new Date()) {
   return `${nombre} ${ddmm(d)}`
 }
 
-// Arma los bloques de "Listos para comprar" por el día en que entraron (hoy, ayer, …), en el orden que ya traen.
+// Arma los bloques de "Listos para comprar": los que nadie contactó, por el día en que entraron (hoy, ayer, …),
+// y al final un bloque con los que ya tuvieron contacto y hoy toca seguir. Respeta el orden que ya traen.
+const yaContactado = (l) => (!!l.estado && l.estado !== 'nuevo') || !!l.ultimo_contacto_at || l.contacto_intentos > 0 || !!l.caliente_atendido_at
 export function seccionesListos(leads, ahora = new Date()) {
   const secciones = []
   for (const l of leads) {
+    if (yaContactado(l)) {
+      let sec = secciones[secciones.length - 1]
+      if (!sec || sec.clave !== 'seguir') { sec = { k: -1, clave: 'seguir', titulo: 'Ya les escribiste: hoy toca seguir', nuevos: false, leads: [] }; secciones.push(sec) }
+      sec.leads.push(l)
+      continue
+    }
     const f = fechaEntrada(l)
     const k = f ? inicio(f) : 0
     let sec = secciones[secciones.length - 1]

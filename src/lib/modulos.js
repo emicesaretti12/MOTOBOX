@@ -45,7 +45,8 @@ export function numerosDelDia(cola) {
   const n = (clave) => cola?.grupos?.find((g) => g.clave === clave)?.leads.length ?? 0
   return {
     listos: n('calientes'),
-    aprobados: n('aprobados'),
+    aprobados: cola?.grupos?.find((g) => g.clave === 'calientes')?.leads.filter((l) => l.estado_dni === 'aprobado').length ?? 0,
+    nuevos: n('nuevos'),
     verificando: n('verificando'),
     citas: n('citas'),
     seguimientos: n('volver'),
@@ -57,7 +58,7 @@ export function numerosDelDia(cola) {
 
 // Los primeros a atender: en el orden de la cola (citas, listos, aprobados, seguimientos…), sin repetir.
 export function atenderPrimero(cola, max = 6) {
-  const orden = ['citas', 'calientes', 'aprobados', 'volver', 'otra_opcion', 'enfriando']
+  const orden = ['citas', 'calientes', 'nuevos', 'volver', 'enfriando']
   const r = []
   for (const clave of orden) {
     const g = cola?.grupos?.find((x) => x.clave === clave)

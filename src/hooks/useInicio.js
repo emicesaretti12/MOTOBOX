@@ -26,7 +26,7 @@ export function useInicio() {
     const [cola, recientes, ventas, stock] = await Promise.all([
       traerTodos(() => mios(supabase.from('leads').select(CAMPOS)
         .in('estado', ['nuevo', 'contactado', 'en_negociacion']).is('duplicado_de', null)
-        .or('prioridad.eq.alta,estado.eq.nuevo').order('id'))),
+        .or('prioridad.eq.alta,estado.eq.nuevo,forma_pago.in.(contado,tarjeta),estado_dni.eq.aprobado').order('id'))),
       traerTodos(() => mios(supabase.from('leads').select('id, created_at, origen').gte('created_at', hace14).is('duplicado_de', null).order('id'))),
       supabase.from('ventas').select('fecha_venta').gte('fecha_venta', hace62).limit(2000),
       contar(supabase.from('inventario_motos').select('id', { count: 'exact', head: true }).eq('estado', 'disponible')),
