@@ -341,3 +341,7 @@ kbd {
 .login-brand-sub { color: var(--k-texto-2) !important; }
 .login-submit { background: var(--k-azul) !important; border-radius: 12px !important; box-shadow: 0 8px 20px rgba(31, 91, 255, 0.3); }
 .login-submit:hover:not(:disabled) { background: var(--k-azul-hover) !important; }
+
+/* Para vender hoy: los que nadie contactó se ven de un vistazo */
+.hoy-pago.sin-contactar { background: #FF4D5E; color: #fff; }
+.hoy-seccion-titulo { font-family: var(--k-display); }

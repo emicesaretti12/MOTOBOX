@@ -30,7 +30,7 @@ describe('cola de hoy', () => {
     const frio = L({ estado: 'contactado', forma_pago: 'tarjeta', caliente_at: hace(100), caliente_atendido_at: hace(80) })
     // El de tarjeta que se contactó hace 3 días sigue en Listos (abajo, en "hoy toca seguir"): paga con tarjeta.
     expect(claves([frio, volver, aprobado, caliente, cita])).toEqual({
-      citas: [cita.id], calientes: [caliente.id, aprobado.id, frio.id], volver: [volver.id],
+      citas: [cita.id], calientes: [aprobado.id, caliente.id, frio.id], volver: [volver.id],
     })
   })
 
@@ -95,12 +95,17 @@ describe('cola de hoy', () => {
     expect(colaDeHoy([{ ...cita, ...resultadoContacto(cita, 'escribi', {}, AHORA) }], AHORA).total).toBe(0)
   })
 
-  it('listos: del mismo día, contado primero; con más de 30 días sin movimiento ya no entran', () => {
+  it('listos: del más reciente al más viejo; los contactados de hace más de 7 días ya no entran', () => {
     const tarjeta = L({ forma_pago: 'tarjeta', caliente_at: hace(1), created_at: hace(1) })
     const contado = L({ forma_pago: 'contado', caliente_at: hace(2), created_at: hace(2) })
-    const semana = L({ forma_pago: 'contado', caliente_at: hace(24 * 15), created_at: hace(24 * 15) })
-    const viejo = L({ forma_pago: 'contado', caliente_at: hace(24 * 31), created_at: hace(24 * 31) })
-    expect(claves([tarjeta, contado, semana, viejo]).calientes).toEqual([contado.id, tarjeta.id, semana.id])
+    const cinco = L({ estado: 'contactado', forma_pago: 'contado', created_at: hace(24 * 5), ultimo_contacto_at: hace(24 * 2) })
+    const viejo = L({ estado: 'contactado', forma_pago: 'contado', created_at: hace(24 * 9), ultimo_contacto_at: hace(24 * 2) })
+    expect(claves([viejo, contado, cinco, tarjeta]).calientes).toEqual([tarjeta.id, contado.id, cinco.id])
+  })
+
+  it('un cliente viejo que vuelve a escribir para comprar aparece en Listos aunque ya lo hayan contactado antes', () => {
+    const l = L({ estado: 'contactado', forma_pago: 'tarjeta', created_at: hace(24 * 50), caliente_at: hace(3) })
+    expect(claves([l])).toEqual({ calientes: [l.id] })
   })
 
   it('listos para comprar: contado, tarjeta, anticipo + tarjeta o DNI aprobado, aunque ya los hayan contactado', () => {

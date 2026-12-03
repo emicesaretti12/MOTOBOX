@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MessageCircle, PartyPopper } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { colaDeHoy, avanceDeHoy, comoPaga, asunto } from '../lib/hoy'
-import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos } from '../lib/calientes'
+import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, fechaListo, yaContactado } from '../lib/calientes'
 import { useLeads, abrirWhatsApp } from './datos'
 import { Pantalla, Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
 import { HojaResultado } from './hojas'
@@ -52,7 +52,7 @@ export default function HoyMovil() {
           <div className="mv-grupo">
             {sec.leads.map((l) => {
               const pago = comoPaga(l)
-              const entrada = grupo.clave === 'calientes' ? textoEntrada(fechaEntrada(l)) : ''
+              const entrada = grupo.clave === 'calientes' ? (yaContactado(l) ? 'Ya le escribiste' : 'Sin contactar') : ''
               return (
                 <Fila
                   key={l.id}
@@ -62,7 +62,7 @@ export default function HoyMovil() {
                   sub={asunto(l)}
                   der={
                     <span className="mv-fila-der-col">
-                      <span className="mv-hora">{grupo.clave === 'calientes' ? cuandoCorto(fechaEntrada(l)) : cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
+                      <span className="mv-hora">{grupo.clave === 'calientes' ? cuandoCorto(fechaListo(l)) : cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
                       <button
                         className="mv-icono-boton wa"
                         aria-label="WhatsApp"
@@ -74,7 +74,7 @@ export default function HoyMovil() {
                   }
                 >
                   <span className="mv-fila-pastillas">
-                    {entrada && <Pastilla tono={esDatoNuevo(l) ? 'azul' : 'gris'}>{entrada}</Pastilla>}
+                    {entrada && <Pastilla tono={entrada === 'Sin contactar' ? 'rojo' : 'gris'}>{entrada}</Pastilla>}
                     {!(esDatoNuevo(l) && !l.forma_pago) && <Pastilla tono={pago.tono}>{pago.texto}</Pastilla>}
                   </span>
                 </Fila>
