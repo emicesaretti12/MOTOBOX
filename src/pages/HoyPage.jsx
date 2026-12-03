@@ -6,7 +6,7 @@ import { useToast } from '../contexts/ToastContext'
 import RegistrarVenta from '../components/RegistrarVenta'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { colaDeHoy, avanceDeHoy, resultadoContacto, comoPaga, asunto, MOTIVOS_PERDIDO, INTENTOS_MAXIMOS } from '../lib/hoy'
-import { linkCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos } from '../lib/calientes'
+import { linkCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, textoListo, yaContactado } from '../lib/calientes'
 import { MessageCircle, Phone, Check, PhoneOff, CalendarPlus, Clock, XCircle, PartyPopper, BadgeCheck } from 'lucide-react'
 
 const CAMPOS = 'id, nombre, telefono, notas, created_at, modelo_interes, forma_pago, anticipo, usada_detalle, monto_aprobado, bcra_resultado, estado_dni, estado, origen, prioridad, puntaje_compra, updated_at, ' +
@@ -25,7 +25,7 @@ function hace(fecha) {
 // Dato de tiempo según la pestaña: cuánto espera, cuándo es la cita o cuándo fue el último contacto.
 function tiempo(l, clave) {
   if (clave === 'citas') return `Cita ${new Date(l.fecha_agenda).toLocaleString('es-AR', { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false })}`
-  if (clave === 'calientes') return [textoEntrada(fechaEntrada(l)), !esDatoNuevo(l) && l.caliente_at && `espera ${hace(l.caliente_at).replace('hace ', '')}`].filter(Boolean).join(' · ')
+  if (clave === 'calientes') return textoListo(l)
   if (clave === 'aprobados') return l.dni_actualizado_at ? `Aprobado ${hace(l.dni_actualizado_at)}` : ''
   if (clave === 'verificando') return [textoEntrada(fechaEntrada(l)), l.dni_actualizado_at && `DNI cargado ${hace(l.dni_actualizado_at)}`].filter(Boolean).join(' · ')
   if (clave === 'otra_opcion') return textoEntrada(fechaEntrada(l))
@@ -63,6 +63,7 @@ function Fila({ lead, clave, isAdmin, vendedor, onResultado, onVenta, guardando 
             {nombreVisible(lead)}
             {esDatoNuevo(lead) && <span className="hoy-pago nuevo">🆕 Datos nuevos</span>}
             {!(esDatoNuevo(lead) && !lead.forma_pago) && <span className={`hoy-pago ${pago.tono}`}>{pago.texto}</span>}
+            {clave === 'calientes' && !yaContactado(lead) && <span className="hoy-pago sin-contactar">Sin contactar</span>}
           </span>
           <span className="hoy-asunto">{asunto(lead)}</span>
           <span className="aviso-detalle">

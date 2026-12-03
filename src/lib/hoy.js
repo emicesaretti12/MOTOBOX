@@ -2,7 +2,7 @@
 // Regla del sistema: ningún lead abierto queda sin próximo paso. Cada contacto se cierra con un
 // resultado (le escribí / no contesta / agendó visita / posponer / perdido) y el CRM decide cuándo
 // vuelve a aparecer. Funciones puras: la pantalla solo las dibuja y guarda lo que devuelven.
-import { ordenarCalientes, prioridadCaliente } from './calientes'
+import { ordenarCalientes, fechaListo } from './calientes'
 
 const HORA = 36e5
 const DIA = 24 * HORA
@@ -91,22 +91,20 @@ export function colaDeHoy(leads, ahora = new Date()) {
   const porPuntaje = (r) => r.sort((a, b) => (b.puntaje_compra ?? 0) - (a.puntaje_compra ?? 0))
   const porReciente = (r) => r.sort((a, b) => ultimaActividad(b) - ultimaActividad(a))
   const reciente = (l, dias) => t - ultimaActividad(l) < dias * DIA
+  // Se puso caliente (dijo cómo paga, le aprobaron el DNI, volvió a escribir) y nadie lo atendió desde entonces.
+  const sinAtender = (l) => !!l.caliente_at && (!l.caliente_atendido_at || ms(l.caliente_atendido_at) < ms(l.caliente_at))
 
   const citas = tomar(
     // Si ya lo contactaste hoy, sale de la cola (la cita sigue en la Agenda).
     (l) => ms(l.fecha_agenda) != null && ms(l.fecha_agenda) >= hoy0 - 2 * DIA && ms(l.fecha_agenda) < finHoy && !(ms(l.ultimo_contacto_at) >= hoy0),
     (r) => r.sort((a, b) => ms(a.fecha_agenda) - ms(b.fecha_agenda)),
   )
-  // Listos para comprar (contado, tarjeta, anticipo + tarjeta o DNI aprobado) con movimiento en los últimos 30 días.
-  // Arriba los que nadie contactó (los más nuevos primero); después a los que ya les escribieron y hoy toca seguir.
+  // Listos para comprar (contado, tarjeta, anticipo + tarjeta o DNI aprobado) de los últimos 7 días, del más reciente
+  // al más viejo. Los más viejos siguen en Seguimientos / Se enfrían.
   const listos = tomar(
-    (l) => esListo(l) && reciente(l, 30) && !pospuesto(l),
-    (r) => {
-      const nuevos = ordenarCalientes(r.filter((l) => !contactado(l)))
-      const seguir = r.filter((l) => contactado(l))
-        .sort((a, b) => prioridadCaliente(a) - prioridadCaliente(b) || (proximoEfectivo(a) ?? 0) - (proximoEfectivo(b) ?? 0))
-      return [...nuevos, ...seguir]
-    },
+    (l) => esListo(l) && (sinAtender(l) ? !(ms(l.proximo_contacto_at) >= finHoy) : !pospuesto(l))
+      && (t - (fechaListo(l)?.getTime() ?? 0) < 7 * DIA || sinContactar(l, ahora)),
+    ordenarCalientes,
   )
   // DNI esperando la respuesta de la financiera (al vendedor ya le llegó el pedido por WhatsApp).
   const verificando = tomar((l) => dniEnVerificacion(l) && !pospuesto(l) && reciente(l, 14), ordenarCalientes)
@@ -130,7 +128,7 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado por la financiera. Arriba los que nadie contactó; abajo a los que ya les escribiste y hoy toca seguir.', leads: listos },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado. Los de los últimos 7 días, del más nuevo al más viejo.', leads: listos },
     { clave: 'nuevos', titulo: 'Nuevos por calificar', ayuda: 'Entraron y nadie les habló todavía, pero no se sabe cómo pagan. Preguntales qué moto buscan y cómo la quieren pagar.', leads: nuevos },
     { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver.', leads: volver },
     { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades.', leads: enfriando },
@@ -149,6 +147,7 @@ const PAGOS = {
   cuotas: { texto: 'Cuotas con DNI', tono: 'gris' },
 }
 export function comoPaga(l) {
+  if (l.estado_dni === 'aprobado' && !['contado', 'tarjeta'].includes(l.forma_pago)) return { texto: 'DNI aprobado', tono: 'verde' }
   return PAGOS[l.forma_pago] || { texto: 'No dijo cómo paga', tono: 'gris' }
 }
 

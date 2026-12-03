@@ -10,11 +10,17 @@ export function prioridadCaliente(l) {
 }
 // Los cargados a mano como "datos nuevos" (consultas que quedaron sin responder) llevan su etiqueta.
 export const esDatoNuevo = (l) => l?.caliente_motivo === 'datos_nuevos'
-// Primero los que entraron hoy, después ayer, etc. Dentro del mismo día, los más listos para comprar y los más recientes.
+// Cuándo quedó listo para comprar: cuando entró o, si después dijo cómo paga / le aprobaron el DNI, ese momento.
+// Para los "datos nuevos" cargados a mano es el día que escribió (figura en la nota).
+export function fechaListo(l) {
+  if (esDatoNuevo(l)) return fechaEntrada(l)
+  const t = Math.max(l?.created_at ? new Date(l.created_at).getTime() : 0, l?.caliente_at ? new Date(l.caliente_at).getTime() : 0)
+  return t ? new Date(t) : null
+}
+// Del más reciente al más viejo.
 export function ordenarCalientes(leads) {
-  const dia = (l) => { const f = fechaEntrada(l); return f ? new Date(f.getFullYear(), f.getMonth(), f.getDate()).getTime() : 0 }
-  const fecha = (l) => new Date(l.caliente_at || l.created_at || 0)
-  return [...leads].sort((a, b) => dia(b) - dia(a) || prioridadCaliente(a) - prioridadCaliente(b) || fecha(b) - fecha(a))
+  const t = (l) => fechaListo(l)?.getTime() ?? 0
+  return [...leads].sort((a, b) => t(b) - t(a))
 }
 
 function primerNombre(n) {
@@ -83,19 +89,11 @@ export function tituloDia(fecha, ahora = new Date()) {
   return `${nombre} ${ddmm(d)}`
 }
 
-// Arma los bloques de "Listos para comprar": los que nadie contactó, por el día en que entraron (hoy, ayer, …),
-// y al final un bloque con los que ya tuvieron contacto y hoy toca seguir. Respeta el orden que ya traen.
-const yaContactado = (l) => (!!l.estado && l.estado !== 'nuevo') || !!l.ultimo_contacto_at || l.contacto_intentos > 0 || !!l.caliente_atendido_at
+// Arma los bloques de "Listos para comprar" por día (Hoy, Ayer, Martes 01/12…), en el orden que ya traen.
 export function seccionesListos(leads, ahora = new Date()) {
   const secciones = []
   for (const l of leads) {
-    if (yaContactado(l)) {
-      let sec = secciones[secciones.length - 1]
-      if (!sec || sec.clave !== 'seguir') { sec = { k: -1, clave: 'seguir', titulo: 'Ya les escribiste: hoy toca seguir', nuevos: false, leads: [] }; secciones.push(sec) }
-      sec.leads.push(l)
-      continue
-    }
-    const f = fechaEntrada(l)
+    const f = fechaListo(l)
     const k = f ? inicio(f) : 0
     let sec = secciones[secciones.length - 1]
     if (!sec || sec.k !== k) {
@@ -105,4 +103,14 @@ export function seccionesListos(leads, ahora = new Date()) {
     sec.leads.push(l)
   }
   return secciones
+}
+
+// Ya le habló alguien del equipo.
+export const yaContactado = (l) => (!!l.estado && l.estado !== 'nuevo') || !!l.ultimo_contacto_at || l.contacto_intentos > 0 || !!l.caliente_atendido_at
+const hhmm = (d) => d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+// Línea de cada fila en Listos: la hora y si ya le escribieron.
+export function textoListo(l) {
+  const f = fechaListo(l)
+  const hora = f && !esDatoNuevo(l) ? hhmm(f) : ''
+  return [hora, yaContactado(l) ? 'Ya le escribiste' : ''].filter(Boolean).join(' · ')
 }

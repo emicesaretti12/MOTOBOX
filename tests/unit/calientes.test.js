@@ -4,16 +4,13 @@ import { ordenarCalientes, mensajeCaliente, linkCaliente } from '../../src/lib/c
 const L = (o) => ({ nombre: 'diego', telefono: '3511234567', caliente_at: '2026-11-08T12:00:00Z', ...o })
 
 describe('alerta de leads calientes', () => {
-  it('ordena contado, tarjeta, anticipo, apto y al final el resto; lo más nuevo primero', () => {
+  it('ordena del más reciente al más viejo (cuando entró o pasó a listo)', () => {
     const r = ordenarCalientes([
-      L({ id: 'asesor', forma_pago: 'cuotas', caliente_motivo: 'asesor' }),
-      L({ id: 'tarjeta', forma_pago: 'tarjeta' }),
-      L({ id: 'contado-viejo', forma_pago: 'contado', caliente_at: '2026-11-05T12:00:00Z' }),
-      L({ id: 'apto', forma_pago: 'cuotas', bcra_resultado: 'apto' }),
-      L({ id: 'contado-nuevo', forma_pago: 'contado' }),
-      L({ id: 'anticipo', forma_pago: 'anticipo_cuotas' }),
+      L({ id: 'b', created_at: '2026-11-05T10:00:00Z', caliente_at: '2026-11-06T12:00:00Z' }),
+      L({ id: 'a', created_at: '2026-11-07T09:00:00Z', caliente_at: null }),
+      L({ id: 'c', created_at: '2026-11-04T09:00:00Z', caliente_at: null }),
     ]).map((l) => l.id)
-    expect(r).toEqual(['contado-nuevo', 'contado-viejo', 'tarjeta', 'anticipo', 'apto', 'asesor'])
+    expect(r).toEqual(['a', 'b', 'c'])
   })
 
   it('arma el primer mensaje con nombre y vendedor', () => {
@@ -33,14 +30,14 @@ describe('alerta de leads calientes', () => {
 })
 
 describe('orden de Listos para comprar', () => {
-  it('primero los que entraron hoy, aunque haya datos nuevos de otros días', () => {
+  it('primero los más recientes, aunque haya datos nuevos de otros días', () => {
     const hoy = new Date(); hoy.setHours(10, 0, 0, 0)
     const r = ordenarCalientes([
       { id: 'viejo', caliente_motivo: 'datos_nuevos', caliente_at: hoy.toISOString(), notas: 'escribió por WhatsApp el 1/1' },
       { id: 'hoy-contado', forma_pago: 'contado', created_at: hoy.toISOString() },
       { id: 'hoy', created_at: new Date(hoy.getTime() + 3600e3).toISOString() },
     ])
-    expect(r.map((l) => l.id)).toEqual(['hoy-contado', 'hoy', 'viejo'])
+    expect(r.map((l) => l.id)).toEqual(['hoy', 'hoy-contado', 'viejo'])
   })
 })
 
