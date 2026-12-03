@@ -188,3 +188,21 @@ describe('cita del formulario de escritorio', () => {
     expect(citaParaGuardar('', '2026-12-05T14:00:00+00:00', ahora)).toBe(null)
   })
 })
+
+import { serieDiaria, variacion, porOrigen, ventasComparadas } from '../../src/lib/modulos'
+describe('números del inicio', () => {
+  const ahora = new Date('2026-12-03T18:00:00Z') // 15:00 en Córdoba
+  it('cuenta los leads por día en hora de Argentina', () => {
+    const s = serieDiaria(['2026-12-03T12:00:00Z', '2026-12-03T02:00:00Z', '2026-12-02T15:00:00Z'], ahora, 3)
+    expect(s.map((d) => d.n)).toEqual([0, 2, 1]) // 02:00Z del 3 es el 2 a la noche en Córdoba
+    expect(s[2].dia).toBe('03/12')
+  })
+  it('variación y origen', () => {
+    expect(variacion(12, 10)).toBe(20)
+    expect(variacion(5, 0)).toBe(null)
+    expect(porOrigen(['whatsapp', 'whatsapp', 'instagram', 'x'])[0]).toEqual({ clave: 'whatsapp', nombre: 'WhatsApp', n: 2, pct: 50 })
+  })
+  it('compara las ventas del mes con el mes pasado hasta el mismo día', () => {
+    expect(ventasComparadas(['2026-12-02T15:00:00Z', '2026-11-02T15:00:00Z', '2026-11-20T15:00:00Z'], ahora)).toEqual({ este: 1, pasado: 1 })
+  })
+})

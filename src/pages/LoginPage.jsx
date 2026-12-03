@@ -153,7 +153,7 @@ export default function LoginPage() {
                 Ingresando...
               </>
             ) : (
-              'Ingresar al Sistema'
+              'Ingresar'
             )}
           </button>
         </form>

@@ -82,6 +82,10 @@ export default function AppMovil() {
   useEffect(() => {
     const html = document.documentElement
     html.classList.add('mv-app')
+    // La barra de estado del teléfono toma el fondo de la app (como una app nativa).
+    const meta = document.querySelector('meta[name="theme-color"]')
+    const colorAntes = meta?.getAttribute('content')
+    meta?.setAttribute('content', '#F2F5FB')
     // Alto visible real (se achica cuando abre el teclado): el chat lo usa para que la caja de texto quede arriba del teclado.
     const vv = window.visualViewport
     const medir = () => {
@@ -104,6 +108,7 @@ export default function AppMovil() {
     document.addEventListener('focusout', seguir)
     return () => {
       html.classList.remove('mv-app')
+      if (meta && colorAntes) meta.setAttribute('content', colorAntes)
       cancelAnimationFrame(cuadro)
       vv?.removeEventListener('resize', seguir)
       vv?.removeEventListener('scroll', medir)

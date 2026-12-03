@@ -6,6 +6,7 @@ import { puedeVerificar } from '../lib/verificacion'
 import InstalarApp from './InstalarApp'
 import AlertaCalientes from './AlertaCalientes'
 import Logo from './Logo'
+import Paleta from './Paleta'
 import { NOMBRE_CUENTA } from '../lib/cuenta'
 import {
   LayoutDashboard,
@@ -33,13 +34,26 @@ import {
   Bell,
   MessagesSquare,
   Globe,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react'
 
 export default function Layout() {
   const { profile, logout, isAdmin } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
-  const [busqueda, setBusqueda] = useState('')
+  const [paleta, setPaleta] = useState(false)
+  // Barra lateral plegada (solo íconos). Se recuerda en este navegador.
+  const [plegado, setPlegado] = useState(() => { try { return localStorage.getItem('k-plegado') === '1' } catch { return false } })
+  function plegar() {
+    setPlegado((v) => { try { localStorage.setItem('k-plegado', v ? '0' : '1') } catch { /* sin almacenamiento */ } return !v })
+  }
+  // Ctrl+K / ⌘K abre el buscador rápido desde cualquier pantalla.
+  useEffect(() => {
+    const h = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaleta((v) => !v) } }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [calientes, setCalientes] = useState(0)
   useEffect(() => {
@@ -55,22 +69,22 @@ export default function Layout() {
     if (path === '/') return 'Inicio'
     if (path === '/dashboard') return 'Reportes'
     if (path === '/hoy') return 'Para vender hoy'
-    if (path === '/agente') return 'Agente en vivo'
-    if (path === '/leads') return 'Gestión de Leads'
-    if (path.startsWith('/leads/')) return 'Detalle del Lead'
+    if (path === '/agente') return 'Chats y agente'
+    if (path === '/leads') return 'Leads'
+    if (path.startsWith('/leads/')) return 'Ficha del lead'
     if (path === '/agenda') return 'Agenda'
     if (path === '/calculadora') return 'Calculadora de precios'
-    if (path === '/monitor') return 'Monitor de Vendedores'
-    if (path === '/usuarios') return 'Gestión de Usuarios'
-        if (path === '/perfil') return 'Mi Perfil'
-    if (path === '/inventario') return 'Gestión de Inventario'
-    if (path === '/usados') return 'Usados exclusivos'
-    if (path === '/ventas') return 'Gestión de Ventas'
-    if (path === '/clientes') return 'Gestión de Clientes'
-    if (path === '/web-config') return 'Configurar Web Pública'
+    if (path === '/monitor') return 'Monitor de vendedores'
+    if (path === '/usuarios') return 'Usuarios'
+    if (path === '/perfil') return 'Mi perfil'
+    if (path === '/inventario') return 'Inventario'
+    if (path === '/usados') return 'Usados'
+    if (path === '/ventas') return 'Ventas'
+    if (path === '/clientes') return 'Clientes'
+    if (path === '/web-config') return 'Web pública'
     if (path === '/sorteo') return 'Sorteo'
-    if (path === '/verificacion') return 'Verificación de DNI'
-    if (path === '/metricas') return 'Métricas de verificación'
+    if (path === '/verificacion') return 'Verificación DNI'
+    if (path === '/metricas') return 'Métricas DNI'
     return 'Kyrios'
   }
 
@@ -82,7 +96,7 @@ export default function Layout() {
           className="btn btn-primary btn-sm"
           onClick={() => window.dispatchEvent(new CustomEvent('open-new-lead'))}
         >
-          <Plus size={16} /> Nuevo Lead
+          <Plus size={16} /> Nuevo lead
         </button>
       )
     }
@@ -92,7 +106,7 @@ export default function Layout() {
           className="btn btn-primary btn-sm"
           onClick={() => window.dispatchEvent(new CustomEvent('open-new-user'))}
         >
-          <UserPlus size={16} /> Nuevo Usuario
+          <UserPlus size={16} /> Nuevo usuario
         </button>
       )
     }
@@ -128,12 +142,6 @@ export default function Layout() {
     ] },
   ].filter(Boolean).map((sec) => ({ ...sec, links: sec.links.filter(Boolean) }))
 
-  function buscar(e) {
-    e.preventDefault()
-    const q = busqueda.trim()
-    navigate(q ? `/leads?q=${encodeURIComponent(q)}` : '/leads')
-  }
-
   function nuevoLead() {
     if (location.pathname !== '/leads') navigate('/leads')
     setTimeout(() => window.dispatchEvent(new CustomEvent('open-new-lead')), location.pathname === '/leads' ? 0 : 150)
@@ -144,7 +152,7 @@ export default function Layout() {
     : '??'
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout ${plegado ? 'plegado' : ''}`}>
       <div
         className={`sidebar-overlay ${sidebarOpen ? 'show' : ''}`}
         onClick={() => setSidebarOpen(false)}
@@ -167,6 +175,7 @@ export default function Layout() {
                   end={end}
                   className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}
                   onClick={() => setSidebarOpen(false)}
+                  title={plegado ? texto : undefined}
                 >
                   <Icono size={18} />
                   <span className="sidebar-link-texto">{texto}</span>
@@ -188,9 +197,13 @@ export default function Layout() {
             </div>
           </Link>
           <InstalarApp />
-          <button className="sidebar-link" onClick={logout}>
+          <button className="sidebar-link" onClick={logout} title={plegado ? 'Cerrar sesión' : undefined}>
             <LogOut size={18} />
-            Cerrar Sesión
+            <span className="sidebar-link-texto">Cerrar sesión</span>
+          </button>
+          <button className="sidebar-link sidebar-plegar" onClick={plegar} title={plegado ? 'Mostrar el menú' : 'Achicar el menú'}>
+            {plegado ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            <span className="sidebar-link-texto">Achicar el menú</span>
           </button>
         </div>
       </aside>
@@ -203,10 +216,11 @@ export default function Layout() {
             </button>
             {getPageTitle()}
           </div>
-          <form className="topbar-busqueda" onSubmit={buscar} role="search">
+          <button type="button" className="topbar-busqueda" onClick={() => setPaleta(true)} aria-label="Abrir el buscador rápido">
             <Search size={16} />
-            <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar leads por nombre, teléfono o moto…" aria-label="Buscar leads" />
-          </form>
+            <span>Buscar leads, teléfonos o módulos…</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <div className="topbar-actions">
             {getPageActions()}
             {location.pathname !== '/leads' && <button type="button" className="topbar-icono principal" title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
@@ -226,8 +240,9 @@ export default function Layout() {
 
         <div className="page-content">
           <AlertaCalientes />
-          <Outlet />
+          <div className="k-pagina" key={location.pathname}><Outlet /></div>
         </div>
+        <Paleta abierta={paleta} onCerrar={() => setPaleta(false)} extras={{ isAdmin, verVerificacion, verMetricas: !!crmConfig?.disponible }} />
       </main>
 
       {/* Barra de pestañas de la app en el celular (en escritorio no se muestra). */}

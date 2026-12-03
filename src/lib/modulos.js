@@ -68,3 +68,52 @@ export function atenderPrimero(cola, max = 6) {
   }
   return r
 }
+
+// ---------- Series para los gráficos del inicio ----------
+const DIA_MS = 864e5
+// Clave de día en hora de Argentina (UTC-3).
+const claveDia = (f) => { const d = new Date(new Date(f).getTime() - 3 * 36e5); return d.toISOString().slice(0, 10) }
+
+// Cantidad por día de los últimos `dias` días (el último es hoy).
+export function serieDiaria(fechas, ahora = new Date(), dias = 14) {
+  const cuenta = new Map()
+  for (const f of fechas || []) { if (!f) continue; const k = claveDia(f); cuenta.set(k, (cuenta.get(k) || 0) + 1) }
+  const r = []
+  for (let i = dias - 1; i >= 0; i--) {
+    const t = new Date(ahora).getTime() - i * DIA_MS
+    const k = claveDia(t)
+    r.push({ clave: k, dia: `${k.slice(8, 10)}/${k.slice(5, 7)}`, n: cuenta.get(k) || 0 })
+  }
+  return r
+}
+
+// Variación porcentual (null si no hay base para comparar).
+export function variacion(actual, anterior) {
+  if (!anterior) return actual > 0 ? null : 0
+  return Math.round(((actual - anterior) / anterior) * 100)
+}
+
+// De dónde vienen los leads.
+export function porOrigen(origenes) {
+  const nombres = { whatsapp: 'WhatsApp', instagram: 'Instagram', facebook: 'Facebook', web: 'Web', presencial: 'Presencial', referido: 'Referido' }
+  const cuenta = new Map()
+  for (const o of origenes || []) { const k = nombres[o] ? o : 'otro'; cuenta.set(k, (cuenta.get(k) || 0) + 1) }
+  const total = [...cuenta.values()].reduce((a, b) => a + b, 0)
+  return [...cuenta.entries()].sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => ({ clave: k, nombre: nombres[k] || 'Otros', n, pct: total ? Math.round((n / total) * 100) : 0 }))
+}
+
+// Ventas de este mes hasta hoy y del mes pasado hasta el mismo día (para comparar parejo).
+export function ventasComparadas(fechas, ahora = new Date()) {
+  const hoy = new Date(ahora)
+  const mes0 = new Date(hoy.getFullYear(), hoy.getMonth(), 1).getTime()
+  const pasado0 = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1).getTime()
+  const pasadoHasta = Math.min(new Date(hoy.getFullYear(), hoy.getMonth() - 1, hoy.getDate(), 23, 59, 59).getTime(), mes0 - 1)
+  let este = 0; let pasado = 0
+  for (const f of fechas || []) {
+    const t = new Date(f).getTime()
+    if (t >= mes0 && t <= hoy.getTime()) este++
+    else if (t >= pasado0 && t <= pasadoHasta) pasado++
+  }
+  return { este, pasado }
+}
