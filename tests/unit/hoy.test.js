@@ -28,8 +28,9 @@ describe('cola de hoy', () => {
     const aprobado = L({ estado_dni: 'aprobado' })
     const volver = L({ estado: 'contactado', proximo_contacto_at: hace(1) })
     const frio = L({ estado: 'contactado', forma_pago: 'tarjeta', caliente_at: hace(100), caliente_atendido_at: hace(80) })
+    // El de tarjeta que se contactó hace 3 días sin cargar próximo paso vuelve a seguimientos (primero, porque puede comprar).
     expect(claves([frio, volver, aprobado, caliente, cita])).toEqual({
-      citas: [cita.id], calientes: [caliente.id, aprobado.id], volver: [volver.id], enfriando: [frio.id],
+      citas: [cita.id], calientes: [caliente.id, aprobado.id], volver: [frio.id, volver.id],
     })
   })
 
@@ -43,10 +44,25 @@ describe('cola de hoy', () => {
     expect(claves([alta, media, baja, sin, nuevoMedia, contactadoMedia])).toEqual({ citas: [baja.id], calientes: [alta.id, nuevoMedia.id] })
   })
 
-  it('un lead de prioridad alta contactado y sin novedades figura como enfriándose', () => {
-    const l = L({ estado: 'contactado', updated_at: hace(24 * 5) })
-    const reciente = L({ estado: 'contactado', updated_at: hace(10) })
-    expect(claves([l, reciente])).toEqual({ enfriando: [l.id] })
+  it('un contactado sin próximo paso vuelve al día siguiente; con más de una semana sin novedades se enfría', () => {
+    const ayer = L({ estado: 'contactado', created_at: hace(30), ultimo_contacto_at: hace(26) })
+    const haceTres = L({ estado: 'contactado', created_at: hace(24 * 4), caliente_atendido_at: hace(24 * 3) })
+    const frio = L({ estado: 'contactado', created_at: hace(24 * 12), ultimo_contacto_at: hace(24 * 10) })
+    const viejo = L({ estado: 'contactado', created_at: hace(24 * 50), ultimo_contacto_at: hace(24 * 40) })
+    const hoy = L({ estado: 'contactado', created_at: hace(5), ultimo_contacto_at: hace(2) })
+    expect(claves([ayer, haceTres, frio, viejo, hoy])).toEqual({ volver: [haceTres.id, ayer.id], enfriando: [frio.id] })
+  })
+
+  it('escribirle desde el chat (contactado sin resultado cargado) no lo hace desaparecer', () => {
+    // Pasó a "contactado" sin fecha de contacto ni próximo paso: mañana vuelve a seguimientos.
+    const l = L({ estado: 'contactado', created_at: hace(28), updated_at: hace(27) })
+    expect(claves([l])).toEqual({ volver: [l.id] })
+  })
+
+  it('los DNI no aprobados van a su grupo y no ensucian los seguimientos', () => {
+    const rechazado = L({ estado: 'contactado', forma_pago: 'cuotas', estado_dni: 'rechazado', created_at: hace(48), ultimo_contacto_at: hace(30) })
+    const viejo = L({ estado: 'nuevo', forma_pago: 'cuotas', estado_dni: 'rechazado', created_at: hace(24 * 20), proximo_contacto_at: hace(24 * 20) })
+    expect(claves([rechazado, viejo])).toEqual({ otra_opcion: [rechazado.id] })
   })
 
   it('no muestra cerrados, duplicados ni leads sin motivo para contactar', () => {
