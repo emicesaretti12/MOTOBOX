@@ -2,7 +2,7 @@
 // Regla del sistema: ningún lead abierto queda sin próximo paso. Cada contacto se cierra con un
 // resultado (le escribí / no contesta / agendó visita / posponer / perdido) y el CRM decide cuándo
 // vuelve a aparecer. Funciones puras: la pantalla solo las dibuja y guarda lo que devuelven.
-import { ordenarCalientes } from './calientes'
+import { ordenarCalientes, prioridadCaliente } from './calientes'
 
 const HORA = 36e5
 const DIA = 24 * HORA
@@ -31,11 +31,16 @@ export function esCaliente(l) {
   return !!l.caliente_at || ['contado', 'tarjeta', 'anticipo_cuotas'].includes(l.forma_pago) || l.bcra_resultado === 'apto' || l.estado_dni === 'aprobado'
 }
 
-// DNI que la financiera todavía no aprobó: quiere financiar con DNI (cuotas o anticipo + cuotas), o pasó un DNI
-// que está en verificación o salió rechazado (aunque diga que paga con tarjeta o contado).
-// No es un "listo para comprar" hasta que se verifique.
+// "Listo para comprar": paga de contado, con tarjeta de crédito (o anticipo + tarjeta, que se guarda como tarjeta)
+// o tiene el DNI aprobado por la financiera. Es lo que define la pestaña, haya o no hablado alguien con él.
+export function esListo(l) {
+  return ['contado', 'tarjeta'].includes(l.forma_pago) || l.estado_dni === 'aprobado'
+}
+
+// Quiere financiar con DNI (cuotas o anticipo + cuotas) y la financiera todavía no lo aprobó, o el DNI está en
+// verificación / rechazado. No es "listo para comprar" hasta que se apruebe (salvo que pague de contado o con tarjeta).
 export function financiaSinAprobar(l) {
-  if (l.estado_dni === 'aprobado') return false
+  if (esListo(l)) return false
   return ['cuotas', 'anticipo_cuotas'].includes(l.forma_pago) || ['pendiente', 'rechazado'].includes(l.estado_dni) || l.bcra_resultado === 'no_apto'
 }
 const dniEnVerificacion = (l) => financiaSinAprobar(l) && l.estado_dni === 'pendiente' && l.bcra_resultado !== 'no_apto'
@@ -73,9 +78,10 @@ export function colaDeHoy(leads, ahora = new Date()) {
   const t = new Date(ahora).getTime()
   const hoy0 = inicioDelDia(ahora)
   const finHoy = hoy0 + DIA
-  // Prioridad alta (la base marca así a todo lead listo para comprar) y todo lead nuevo sin contactar.
-  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (l.prioridad === 'alta' || sinContactar(l, ahora)))
-  const pospuesto = (l) => ms(l.proximo_contacto_at) != null && ms(l.proximo_contacto_at) >= finHoy
+  // Prioridad alta, todo lead nuevo sin contactar y todo el que esté listo para comprar.
+  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (l.prioridad === 'alta' || sinContactar(l, ahora) || esListo(l)))
+  // Quedó para más adelante: el vendedor cargó una fecha futura, o le habló hoy y le toca mañana.
+  const pospuesto = (l) => { const p = proximoEfectivo(l); return p != null && p >= finHoy }
   const usados = new Set()
   const tomar = (filtro, orden) => {
     const r = abiertos.filter((l) => !usados.has(l.id) && filtro(l))
@@ -91,41 +97,43 @@ export function colaDeHoy(leads, ahora = new Date()) {
     (l) => ms(l.fecha_agenda) != null && ms(l.fecha_agenda) >= hoy0 - 2 * DIA && ms(l.fecha_agenda) < finHoy && !(ms(l.ultimo_contacto_at) >= hoy0),
     (r) => r.sort((a, b) => ms(a.fecha_agenda) - ms(b.fecha_agenda)),
   )
-  const calientes = tomar(
-    (l) => ((l.caliente_at && !l.caliente_atendido_at && l.estado !== 'en_negociacion' && t - ms(l.caliente_at) < 14 * DIA) || sinContactar(l, ahora))
-      && !pospuesto(l) && !financiaSinAprobar(l),
-    ordenarCalientes,
-  )
-  const aprobados = tomar(
-    (l) => l.estado_dni === 'aprobado' && !pospuesto(l) && (l.estado === 'nuevo' || (l.caliente_at && !l.caliente_atendido_at)),
-    porPuntaje,
+  // Listos para comprar (contado, tarjeta, anticipo + tarjeta o DNI aprobado) con movimiento en los últimos 30 días.
+  // Arriba los que nadie contactó (los más nuevos primero); después a los que ya les escribieron y hoy toca seguir.
+  const listos = tomar(
+    (l) => esListo(l) && reciente(l, 30) && !pospuesto(l),
+    (r) => {
+      const nuevos = ordenarCalientes(r.filter((l) => !contactado(l)))
+      const seguir = r.filter((l) => contactado(l))
+        .sort((a, b) => prioridadCaliente(a) - prioridadCaliente(b) || (proximoEfectivo(a) ?? 0) - (proximoEfectivo(b) ?? 0))
+      return [...nuevos, ...seguir]
+    },
   )
   // DNI esperando la respuesta de la financiera (al vendedor ya le llegó el pedido por WhatsApp).
   const verificando = tomar((l) => dniEnVerificacion(l) && !pospuesto(l) && reciente(l, 14), ordenarCalientes)
-  // DNI no aprobado: ofrecerle tarjeta, anticipo + tarjeta o el DNI de un familiar. Van acá y no a seguimientos,
-  // así los seguimientos quedan con los que sí pueden comprar.
+  // DNI no aprobado: ofrecerle tarjeta, anticipo + tarjeta o el DNI de un familiar.
   const otraOpcion = tomar((l) => dniNoAprobado(l) && !pospuesto(l) && reciente(l, 14), porReciente)
+  // Entraron, nadie les habló y todavía no se sabe cómo pagan: hay que calificarlos.
+  const nuevos = tomar((l) => sinContactar(l, ahora) && !pospuesto(l), ordenarCalientes)
   // Seguimientos: la fecha que quedó para volver a escribirle, o (si nadie la cargó) el día siguiente al último
   // contacto. Hasta 7 días de atraso; más atrasados pasan a "Se enfrían".
   const volver = tomar(
     (l) => { const p = proximoEfectivo(l); return p != null && p < finHoy && p >= hoy0 - 7 * DIA },
-    (r) => r.sort((a, b) => Number(esCaliente(b)) - Number(esCaliente(a)) || proximoEfectivo(a) - proximoEfectivo(b)),
+    (r) => r.sort((a, b) => proximoEfectivo(a) - proximoEfectivo(b)),
   )
   // Ya contactados que llevan más de una semana sin novedades (hasta 30 días): se enfrían si nadie insiste.
   const enfriando = tomar((l) => {
-    if (l.estado === 'nuevo' && !contactado(l)) return false
+    if (!contactado(l)) return false
     if (ms(l.fecha_agenda) != null && ms(l.fecha_agenda) >= finHoy) return false
     const p = proximoEfectivo(l)
     return p != null && p < hoy0 - 7 * DIA && t - ultimaActividad(l) < 30 * DIA
-  }, (r) => r.sort((a, b) => Number(esCaliente(b)) - Number(esCaliente(a)) || (b.puntaje_compra ?? 0) - (a.puntaje_compra ?? 0)))
+  }, porPuntaje)
 
-  // Primero los que pueden comprar; los DNI en verificación o no aprobados, al final.
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Los que entraron y nadie contactó todavía. Los que pasaron un DNI aparecen acá recién cuando la financiera lo aprueba.', leads: calientes },
-    { clave: 'aprobados', titulo: 'Crédito aprobado', ayuda: 'Ya pueden sacar la moto en cuotas y nadie los contactó.', leads: aprobados },
-    { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver. Primero los que pueden comprar.', leads: volver },
-    { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades. Primero los de contado, tarjeta o crédito aprobado.', leads: enfriando },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado por la financiera. Arriba los que nadie contactó; abajo a los que ya les escribiste y hoy toca seguir.', leads: listos },
+    { clave: 'nuevos', titulo: 'Nuevos por calificar', ayuda: 'Entraron y nadie les habló todavía, pero no se sabe cómo pagan. Preguntales qué moto buscan y cómo la quieren pagar.', leads: nuevos },
+    { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver.', leads: volver },
+    { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades.', leads: enfriando },
     { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Pasaron un DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe pasan a Listos para comprar.', leads: verificando },
     { clave: 'otra_opcion', titulo: 'DNI no aprobado', ayuda: 'No les salió el crédito con DNI. Ofreceles tarjeta, anticipo + tarjeta o el DNI de un familiar.', leads: otraOpcion },
   ].filter((g) => g.leads.length > 0)

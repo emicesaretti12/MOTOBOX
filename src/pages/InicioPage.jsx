@@ -60,7 +60,7 @@ export default function InicioPage() {
   const estados = [
     { Icono: CalendarDays, titulo: 'Citas de hoy', valor: n?.citas, tono: 'violeta' },
     { Icono: Flame, titulo: 'Listos para comprar', valor: n?.listos, tono: 'azul' },
-    { Icono: BadgeCheck, titulo: 'Crédito aprobado', valor: n?.aprobados, tono: 'verde' },
+    { Icono: BadgeCheck, titulo: 'Nuevos por calificar', valor: n?.nuevos, tono: 'verde' },
     { Icono: ShieldCheck, titulo: 'DNI en verificación', valor: n?.verificando, tono: 'celeste' },
     { Icono: Clock, titulo: 'Seguimientos de hoy', valor: n?.seguimientos, tono: 'navy' },
     { Icono: Snowflake, titulo: 'Se enfrían', valor: n?.enfriando, tono: 'ambar' },
