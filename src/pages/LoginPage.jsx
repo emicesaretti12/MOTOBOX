@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LogoIcono } from '../components/Logo'
 import { useAuth } from '../contexts/AuthContext'
 import { isValidDNI, isValidPassword, getErrorMessage } from '../lib/utils'
 
@@ -62,14 +63,9 @@ export default function LoginPage() {
       <div className="login-card">
         {/* Brand header */}
         <div className="login-brand">
-          <div className="login-brand-icon">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10"/>
-              <path d="M12 6v6l4 2"/>
-            </svg>
-          </div>
-          <h1 className="login-brand-name">MOTO<span>BOX</span></h1>
-          <p className="login-brand-sub">Sistema de Gestión Comercial</p>
+          <LogoIcono tam={56} />
+          <h1 className="login-brand-name">kyrios</h1>
+          <p className="login-brand-sub">CRM para concesionarias · Motobox</p>
         </div>
 
         {/* Divider */}
@@ -163,7 +159,7 @@ export default function LoginPage() {
         </form>
 
         <div className="login-footer">
-          <p>MotoBox CRM &copy; {new Date().getFullYear()}</p>
+          <p>Kyrios by SEN &copy; {new Date().getFullYear()}</p>
         </div>
       </div>
     </div>

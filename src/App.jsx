@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ToastProvider } from './contexts/ToastContext'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
+import InicioPage from './pages/InicioPage'
 import HoyPage from './pages/HoyPage'
 import AgenteVivoPage from './pages/AgenteVivoPage'
 import LeadsPage from './pages/LeadsPage'
@@ -66,7 +67,7 @@ function PublicRoute({ children }) {
   }
 
   if (user && profile) {
-    return <Navigate to="/hoy" replace />
+    return <Navigate to="/" replace />
   }
 
   return children
@@ -101,7 +102,8 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
+        <Route index element={<InicioPage />} />
+        <Route path="dashboard" element={<DashboardPage />} />
         <Route path="hoy" element={<HoyPage />} />
         <Route path="agente" element={<AgenteVivoPage />} />
         <Route path="leads" element={<LeadsPage />} />

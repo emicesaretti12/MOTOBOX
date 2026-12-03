@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, NavLink, useLocation } from 'react-router-dom'
-import { Target, Users, MessagesSquare, CalendarDays, Menu, Plus } from 'lucide-react'
+import { Target, Users, MessagesSquare, CalendarDays, Home, Plus } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { puedeVerificar } from '../lib/verificacion'
 import AlertaCalientes from '../components/AlertaCalientes'
@@ -23,15 +23,16 @@ import LeadMovil from './LeadMovil'
 import ChatsMovil, { ConversacionMovil } from './ChatsMovil'
 import AgendaMovil from './AgendaMovil'
 import MasMovil from './MasMovil'
+import InicioMovil from './InicioMovil'
 import Calculadora from '../components/Calculadora'
 import './app.css'
 
 const PESTANAS = [
+  { to: '/', texto: 'Inicio', Icono: Home, end: true },
   { to: '/hoy', texto: 'Hoy', Icono: Target },
   { to: '/leads', texto: 'Leads', Icono: Users },
   { to: '/agente', texto: 'Chats', Icono: MessagesSquare },
   { to: '/agenda', texto: 'Agenda', Icono: CalendarDays },
-  { to: '/mas', texto: 'Más', Icono: Menu },
 ]
 
 // Pantallas de detalle (sin barra de pestañas, como en las apps nativas).
@@ -40,7 +41,7 @@ const esDetalle = (path) => /^\/leads\/[^/]+$/.test(path) || /^\/agente\/.+/.tes
 // Las secciones menos usadas reutilizan la página de escritorio dentro de una pantalla móvil.
 function Escritorio({ titulo, children, accion }) {
   return (
-    <Pantalla titulo={titulo} atras="/mas" sinTituloGrande className="mv-escritorio" accion={accion}>
+    <Pantalla titulo={titulo} atras="/" sinTituloGrande className="mv-escritorio" accion={accion}>
       <div className="mv-escritorio-cuerpo">{children}</div>
     </Pantalla>
   )
@@ -60,8 +61,8 @@ function BarraPestanas() {
   }, [])
   return (
     <nav className="mv-pestanas">
-      {PESTANAS.map(({ to, texto, Icono }) => (
-        <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'activa' : '')}>
+      {PESTANAS.map(({ to, texto, Icono, end }) => (
+        <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'activa' : '')}>
           <span className="mv-pestana-icono">
             <Icono size={25} strokeWidth={2} />
             {to === '/hoy' && calientes > 0 && <b>{calientes > 99 ? '99+' : calientes}</b>}
@@ -125,7 +126,8 @@ export default function AppMovil() {
           <Route path="/agenda" element={<AgendaMovil />} />
           <Route path="/mas" element={<MasMovil />} />
           <Route path="/calculadora" element={<Pantalla titulo="Calculadora" atras sinTituloGrande className="mv-escritorio"><Calculadora movil /></Pantalla>} />
-          <Route path="/" element={<Escritorio titulo="Dashboard"><DashboardPage /></Escritorio>} />
+          <Route path="/" element={<InicioMovil />} />
+          <Route path="/dashboard" element={<Escritorio titulo="Reportes"><DashboardPage /></Escritorio>} />
           <Route path="/perfil" element={<Escritorio titulo="Mi perfil"><ProfilePage /></Escritorio>} />
           <Route path="/ventas" element={<Escritorio titulo="Ventas"><SalesPage /></Escritorio>} />
           <Route path="/clientes" element={<Escritorio titulo="Clientes"><ClientsPage /></Escritorio>} />
@@ -137,7 +139,7 @@ export default function AppMovil() {
           <Route path="/usuarios" element={<SoloAdmin><Escritorio titulo="Usuarios" accion={<button className="mv-nav-boton" aria-label="Nuevo usuario" onClick={() => window.dispatchEvent(new CustomEvent('open-new-user'))}><Plus size={26} /></button>}><UsersPage /></Escritorio></SoloAdmin>} />
           <Route path="/sorteo" element={<SoloAdmin><Escritorio titulo="Sorteo"><SorteoPage /></Escritorio></SoloAdmin>} />
           <Route path="/web-config" element={<SoloAdmin><Escritorio titulo="Configurar web"><WebSettingsPage /></Escritorio></SoloAdmin>} />
-          <Route path="*" element={<Navigate to="/hoy" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>
       {!detalle && <BarraPestanas />}

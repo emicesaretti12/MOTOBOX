@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-64.png'],
       manifest: {
-        name: 'MotoBox CRM',
-        short_name: 'MotoBox',
+        name: 'Kyrios · Motobox',
+        short_name: 'Kyrios',
         description: 'Leads, conversaciones y ventas de MotoBox',
         lang: 'es-AR',
         start_url: '/hoy',
@@ -22,7 +22,7 @@ export default defineConfig({
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#ffffff',
-        theme_color: '#0a0a0a',
+        theme_color: '#060E22',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },

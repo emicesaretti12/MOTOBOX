@@ -39,7 +39,7 @@ export default function MasMovil() {
   }
 
   return (
-    <Pantalla titulo="Más">
+    <Pantalla titulo="Mi cuenta" atras="/">
       <div className="mv-grupo mv-perfil">
         <Fila
           to="/perfil"
@@ -70,25 +70,25 @@ export default function MasMovil() {
       )} />
 
       <Seccion>
-        <Fila to="/calculadora" izq={<Icono I={Calculator} color="#007aff" />} titulo="Calculadora de precios" sub="Contado, tarjetas y crédito con DNI" chevron />
+        <Fila to="/calculadora" izq={<Icono I={Calculator} color="#1F5BFF" />} titulo="Calculadora de precios" sub="Contado, tarjetas y crédito con DNI" chevron />
       </Seccion>
 
       <Seccion titulo="Negocio">
         <Fila to="/ventas" izq={<Icono I={DollarSign} color="#34c759" />} titulo="Ventas" chevron />
-        <Fila to="/clientes" izq={<Icono I={Briefcase} color="#007aff" />} titulo="Clientes" chevron />
+        <Fila to="/clientes" izq={<Icono I={Briefcase} color="#1F5BFF" />} titulo="Clientes" chevron />
         <Fila to="/inventario" izq={<Icono I={Package} color="#ff9500" />} titulo="Inventario" chevron />
         <Fila to="/usados" izq={<Icono I={Gauge} color="#8e8e93" />} titulo="Usados" chevron />
       </Seccion>
 
       <Seccion titulo="Resultados">
-        <Fila to="/" izq={<Icono I={LayoutDashboard} color="#5856d6" />} titulo="Dashboard" chevron />
+        <Fila to="/dashboard" izq={<Icono I={LayoutDashboard} color="#5856d6" />} titulo="Reportes" chevron />
         {isAdmin && <Fila to="/monitor" izq={<Icono I={Activity} color="#ff2d55" />} titulo="Monitor de vendedores" chevron />}
         {isAdmin && crm?.disponible && <Fila to="/metricas" izq={<Icono I={BarChart3} color="#5ac8fa" />} titulo="Métricas DNI" chevron />}
       </Seccion>
 
       {isAdmin && (
         <Seccion titulo="Administración">
-          <Fila to="/usuarios" izq={<Icono I={UserPlus} color="#007aff" />} titulo="Usuarios" chevron />
+          <Fila to="/usuarios" izq={<Icono I={UserPlus} color="#1F5BFF" />} titulo="Usuarios" chevron />
           <Fila to="/sorteo" izq={<Icono I={Ticket} color="#af52de" />} titulo="Sorteo" chevron />
           <Fila to="/web-config" izq={<Icono I={Settings} color="#8e8e93" />} titulo="Configurar web" chevron />
         </Seccion>
@@ -103,7 +103,7 @@ export default function MasMovil() {
         <Fila onClick={() => setSalir(true)} izq={<Icono I={LogOut} color="#ff3b30" />} titulo="Cerrar sesión" destructiva />
       </Seccion>
 
-      <p className="mv-pie-lista">MotoBox CRM</p>
+      <p className="mv-pie-lista">Kyrios · by SEN</p>
 
       <MenuAcciones abierto={salir} onCerrar={() => setSalir(false)} titulo="¿Cerrar sesión en este celular?" acciones={[{ texto: 'Cerrar sesión', destructiva: true, onClick: logout }]} />
       <Hoja abierta={ayudaIOS} onCerrar={() => setAyudaIOS(false)} titulo="Instalar en el iPhone">

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, traerTodos } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
@@ -39,7 +39,10 @@ export default function LeadsPage() {
   const [vendedores, setVendedores] = useState([])
   const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState('table')
-  const [search, setSearch] = useState('')
+  const [params] = useSearchParams()
+  const [search, setSearch] = useState(() => params.get('q') || '')
+  // La búsqueda de la barra de arriba llega como ?q=
+  useEffect(() => { const q = params.get('q'); if (q != null) setSearch(q) }, [params])
   const [filterEstado, setFilterEstado] = useState('')
   const [filterOrigen, setFilterOrigen] = useState('')
   const [filterVendedor, setFilterVendedor] = useState('')
