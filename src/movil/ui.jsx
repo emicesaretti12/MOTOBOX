@@ -48,7 +48,7 @@ export function Pantalla({ titulo, subtitulo, atras, accion, onRefrescar, childr
           <div className="mv-nav-izq">
             {atras && (
               <button className="mv-atras" onClick={() => (typeof atras === 'string' ? navigate(atras) : navigate(-1))}>
-                <ChevronLeft size={26} strokeWidth={2.4} /> <span>{typeof atras === 'string' ? 'Más' : 'Atrás'}</span>
+                <ChevronLeft size={26} strokeWidth={2.4} /> <span>{typeof atras === 'string' ? (atras === '/' ? 'Inicio' : 'Más') : 'Atrás'}</span>
               </button>
             )}
           </div>

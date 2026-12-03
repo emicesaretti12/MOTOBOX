@@ -1,10 +1,12 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useEffect, useState } from 'react'
 import { useCrmConfig } from '../hooks/useCrmConfig'
 import { puedeVerificar } from '../lib/verificacion'
 import InstalarApp from './InstalarApp'
 import AlertaCalientes from './AlertaCalientes'
+import Logo from './Logo'
+import { NOMBRE_CUENTA } from '../lib/cuenta'
 import {
   LayoutDashboard,
   Users as UsersIcon,
@@ -13,7 +15,6 @@ import {
   Menu,
   X,
   Plus,
-  Settings,
   Ticket,
   Calendar,
   Activity,
@@ -27,11 +28,18 @@ import {
   Bot,
   MoreHorizontal,
   Calculator,
+  Home,
+  Search,
+  Bell,
+  MessagesSquare,
+  Globe,
 } from 'lucide-react'
 
 export default function Layout() {
   const { profile, logout, isAdmin } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
+  const [busqueda, setBusqueda] = useState('')
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [calientes, setCalientes] = useState(0)
   useEffect(() => {
@@ -44,7 +52,8 @@ export default function Layout() {
 
   function getPageTitle() {
     const path = location.pathname
-    if (path === '/') return 'Dashboard'
+    if (path === '/') return 'Inicio'
+    if (path === '/dashboard') return 'Reportes'
     if (path === '/hoy') return 'Para vender hoy'
     if (path === '/agente') return 'Agente en vivo'
     if (path === '/leads') return 'Gestión de Leads'
@@ -62,7 +71,7 @@ export default function Layout() {
     if (path === '/sorteo') return 'Sorteo'
     if (path === '/verificacion') return 'Verificación de DNI'
     if (path === '/metricas') return 'Métricas de verificación'
-    return 'MotoBox CRM'
+    return 'Kyrios'
   }
 
   function getPageActions() {
@@ -92,9 +101,10 @@ export default function Layout() {
 
   // Menú ordenado por tarea: primero vender, después el negocio, al final la administración.
   const secciones = [
+    { titulo: '', links: [{ to: '/', texto: 'Inicio', Icono: Home, end: true }] },
     { titulo: 'Vender', links: [
-      { to: '/hoy', texto: 'Para vender hoy', Icono: Target },
-      { to: '/agente', texto: 'Agente en vivo', Icono: Bot },
+      { to: '/hoy', texto: 'Para vender hoy', Icono: Target, badge: calientes },
+      { to: '/agente', texto: 'Chats y agente', Icono: MessagesSquare },
       { to: '/leads', texto: 'Leads', Icono: UsersIcon },
       { to: '/agenda', texto: 'Agenda', Icono: Calendar },
       { to: '/calculadora', texto: 'Calculadora', Icono: Calculator },
@@ -107,17 +117,27 @@ export default function Layout() {
       { to: '/usados', texto: 'Usados', Icono: Gauge },
     ] },
     { titulo: 'Resultados', links: [
-      { to: '/', texto: 'Dashboard', Icono: LayoutDashboard, end: true },
+      { to: '/dashboard', texto: 'Reportes', Icono: LayoutDashboard },
       isAdmin && { to: '/monitor', texto: 'Monitor de vendedores', Icono: Activity },
       isAdmin && crmConfig?.disponible && { to: '/metricas', texto: 'Métricas DNI', Icono: BarChart3 },
     ] },
     isAdmin && { titulo: 'Administración', links: [
       { to: '/usuarios', texto: 'Usuarios', Icono: UserPlus },
+      { to: '/web-config', texto: 'Web pública', Icono: Globe },
       { to: '/sorteo', texto: 'Sorteo', Icono: Ticket },
-      { to: '/web-config', texto: 'Configurar web', Icono: Settings },
     ] },
-    { titulo: 'Cuenta', links: [{ to: '/perfil', texto: 'Mi perfil', Icono: Settings }] },
   ].filter(Boolean).map((sec) => ({ ...sec, links: sec.links.filter(Boolean) }))
+
+  function buscar(e) {
+    e.preventDefault()
+    const q = busqueda.trim()
+    navigate(q ? `/leads?q=${encodeURIComponent(q)}` : '/leads')
+  }
+
+  function nuevoLead() {
+    if (location.pathname !== '/leads') navigate('/leads')
+    setTimeout(() => window.dispatchEvent(new CustomEvent('open-new-lead')), location.pathname === '/leads' ? 0 : 150)
+  }
 
   const initials = profile?.full_name
     ? profile.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
@@ -133,17 +153,14 @@ export default function Layout() {
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-grabber" aria-hidden="true" />
         <div className="sidebar-brand">
-          <h2>MOTO<span>BOX</span></h2>
-          <div className="sidebar-role">
-            {isAdmin ? 'Panel Administrativo' : 'Panel de Ventas'}
-          </div>
+          <Link to="/" onClick={() => setSidebarOpen(false)}><Logo tam={36} cuenta={NOMBRE_CUENTA} /></Link>
         </div>
 
         <nav className="sidebar-nav">
           {secciones.map((sec) => (
-            <div key={sec.titulo} className="sidebar-seccion">
-              <span className="sidebar-section-label">{sec.titulo}</span>
-              {sec.links.map(({ to, texto, Icono, end }) => (
+            <div key={sec.titulo || 'inicio'} className="sidebar-seccion">
+              {sec.titulo && <span className="sidebar-section-label">{sec.titulo}</span>}
+              {sec.links.map(({ to, texto, Icono, end, badge }) => (
                 <NavLink
                   key={to}
                   to={to}
@@ -152,7 +169,8 @@ export default function Layout() {
                   onClick={() => setSidebarOpen(false)}
                 >
                   <Icono size={18} />
-                  {texto}
+                  <span className="sidebar-link-texto">{texto}</span>
+                  {badge > 0 && <span className="sidebar-badge">{badge > 99 ? '99+' : badge}</span>}
                 </NavLink>
               ))}
             </div>
@@ -160,7 +178,7 @@ export default function Layout() {
         </nav>
 
         <div className="sidebar-footer">
-          <div className="sidebar-user">
+          <Link to="/perfil" className="sidebar-user" onClick={() => setSidebarOpen(false)}>
             <div className="sidebar-user-avatar">{initials}</div>
             <div>
               <div className="sidebar-user-name">{profile?.full_name}</div>
@@ -168,7 +186,7 @@ export default function Layout() {
                 {profile?.role === 'admin' ? 'Administrador' : 'Vendedor'}
               </div>
             </div>
-          </div>
+          </Link>
           <InstalarApp />
           <button className="sidebar-link" onClick={logout}>
             <LogOut size={18} />
@@ -185,7 +203,25 @@ export default function Layout() {
             </button>
             {getPageTitle()}
           </div>
-          <div className="topbar-actions">{getPageActions()}</div>
+          <form className="topbar-busqueda" onSubmit={buscar} role="search">
+            <Search size={16} />
+            <input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar leads por nombre, teléfono o moto…" aria-label="Buscar leads" />
+          </form>
+          <div className="topbar-actions">
+            {getPageActions()}
+            {location.pathname !== '/leads' && <button type="button" className="topbar-icono principal" title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
+            <Link to="/hoy" className="topbar-icono" title="Para vender hoy" aria-label="Pendientes para vender hoy">
+              <Bell size={18} />
+              {calientes > 0 && <span className="topbar-badge">{calientes > 99 ? '99+' : calientes}</span>}
+            </Link>
+            <Link to="/perfil" className="topbar-usuario" title="Mi perfil">
+              <span className="sidebar-user-avatar">{initials}</span>
+              <span className="topbar-usuario-textos">
+                <b>{profile?.full_name}</b>
+                <small>{profile?.role === 'admin' ? 'Administrador' : 'Vendedor'}</small>
+              </span>
+            </Link>
+          </div>
         </header>
 
         <div className="page-content">
