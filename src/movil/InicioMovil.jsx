@@ -15,6 +15,8 @@ export default function InicioMovil() {
   const { profile, isAdmin } = useAuth()
   const crm = useCrmConfig()
   const { datos, recargar } = useInicio()
+  const hoyTexto = (() => { const t = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1) })()
+  const num = (v) => (datos ? (v ?? 0) : <span className="mv-k-esq" />)
   const n = datos?.numeros
   const badge = { hoy: n?.total }
   const extras = herramientas({ isAdmin, verVerificacion: !!crm?.colaDniActiva && puedeVerificar(profile), verMetricas: !!crm?.disponible })
@@ -22,17 +24,17 @@ export default function InicioMovil() {
   return (
     <Pantalla
       titulo="Inicio"
-      sinTituloGrande
+      subtitulo={hoyTexto}
       onRefrescar={recargar}
       accion={<Link to="/mas" className="mv-k-yo" aria-label="Mi cuenta y ajustes"><Avatar nombre={profile?.full_name} tam={34} /></Link>}
     >
       <div className="mv-k-hero">
-        <div className="mv-k-hero-marca"><LogoIcono tam={26} /> <span>kyrios</span> <small>{NOMBRE_CUENTA}</small></div>
-        <h1>{saludo()}, {primerNombre(profile?.full_name) || 'equipo'} 👋</h1>
+        <div className="mv-k-hero-marca"><LogoIcono tam={24} /> <span>Kyrios</span> <small>{NOMBRE_CUENTA}</small></div>
+        <h1>{saludo()}, {primerNombre(profile?.full_name) || 'equipo'}</h1>
         <div className="mv-k-hero-numeros">
-          <Link to="/hoy"><b>{n?.total ?? '—'}</b><span>para atender</span></Link>
-          <Link to="/leads"><b>{datos?.entraronHoy ?? '—'}</b><span>entraron hoy</span></Link>
-          <Link to="/ventas"><b>{datos?.ventasMes ?? '—'}</b><span>ventas del mes</span></Link>
+          <Link to="/hoy"><b>{num(n?.total)}</b><span>para atender</span></Link>
+          <Link to="/leads"><b>{num(datos?.entraronHoy)}</b><span>entraron hoy</span></Link>
+          <Link to="/ventas"><b>{num(datos?.ventasMes)}</b><span>ventas del mes</span></Link>
         </div>
         <Link to="/hoy" className="mv-k-hero-boton">Empezar a vender <ArrowRight size={18} /></Link>
       </div>
@@ -41,7 +43,7 @@ export default function InicioMovil() {
         {modulosPrincipales().map((m) => (
           <Link key={m.to} to={m.to} className="mv-k-modulo">
             <span className={`mv-k-modulo-icono tono-${m.tono}`}>
-              <m.Icono size={26} />
+              <m.Icono size={24} strokeWidth={1.9} />
               {badge[m.clave] > 0 && <b>{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</b>}
             </span>
             <span>{m.titulo === 'Para vender hoy' ? 'Vender hoy' : m.titulo === 'Chats y agente' ? 'Chats' : m.titulo}</span>
@@ -49,6 +51,7 @@ export default function InicioMovil() {
         ))}
       </div>
 
+      {!datos && <div className="mv-grupo mv-k-esq-grupo">{[0, 1, 2].map((i) => <span key={i} className="mv-k-esq fila" />)}</div>}
       {datos?.primeros?.length > 0 && (
         <Seccion titulo="Atendé primero" accion={<Link to="/hoy" className="mv-k-ver">Ver todos</Link>}>
           {datos.primeros.slice(0, 5).map(({ lead: l, grupo }) => (

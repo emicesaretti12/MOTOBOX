@@ -30,7 +30,7 @@ export default function InstalarApp() {
           else setAyudaIOS(true)
         }}
       >
-        <Smartphone size={18} /> Instalar app
+        <Smartphone size={18} /> <span className="sidebar-link-texto">Instalar app</span>
       </button>
       {ayudaIOS && (
         <div className="modal-overlay" onClick={() => setAyudaIOS(false)}>
