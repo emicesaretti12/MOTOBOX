@@ -83,6 +83,48 @@ export default function InicioPage() {
         </div>
       </section>
 
+      <div className="k-dos-columnas">
+        <section className="k-card k-botonera-card">
+          <div className="k-card-cabeza">
+            <div>
+              <h2>Módulos</h2>
+              <p>Tocá un botón para entrar a cada parte del sistema</p>
+            </div>
+          </div>
+          <div className="k-botonera">
+            {modulosPrincipales().map((m) => (
+              <Link key={m.to} to={m.to} className={`k-tile${m.clave === 'hoy' ? ' principal' : ''}`} title={m.titulo}>
+                {badge[m.clave] > 0 && <span className={`k-tile-badge${m.clave === 'hoy' ? '' : ' neutro'}`}>{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</span>}
+                <span className={`k-tile-icono tono-${m.tono}`}><m.Icono size={26} strokeWidth={1.9} /></span>
+                <span className="k-tile-titulo">{m.corto || m.titulo}</span>
+                <span className="k-tile-desc">{m.desc}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section className="k-card">
+          <div className="k-card-cabeza">
+            <div>
+              <h2>Cómo viene el día</h2>
+              <p>Tu cola de trabajo</p>
+            </div>
+            <Link to="/hoy" className="k-link">Abrir <ArrowRight size={14} /></Link>
+          </div>
+          {cargando ? <Esqueletos filas={6} /> : (
+            <ul className="k-estados">
+              {estados.map((e) => (
+                <li key={e.titulo}>
+                  <span className={`k-estado-icono tono-${e.tono}`}><e.Icono size={16} /></span>
+                  <span className="k-estado-titulo">{e.titulo}</span>
+                  <span className="k-estado-barra"><span className={`tono-${e.tono}`} style={{ width: `${((e.valor || 0) / maxEstado) * 100}%` }} /></span>
+                  <b>{e.valor ?? '—'}</b>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
       <section className="k-kpis">
         <Indicador cargando={cargando} Icono={Users} tono="azul" titulo="Entraron hoy" valor={datos?.entraronHoy} to="/leads"
           pie={<Cambio valor={datos?.variacionHoy} texto={`vs ayer (${datos?.entraronAyer ?? 0})`} />} />
@@ -92,27 +134,6 @@ export default function InicioPage() {
           pie={<Cambio valor={datos?.variacionVentas} texto="vs mes pasado" />} />
         <Indicador cargando={cargando} Icono={Package} tono="navy" titulo="Unidades en stock" valor={datos?.stock} to="/inventario"
           pie={<span className="k-cambio neutro">Disponibles para vender</span>} />
-      </section>
-
-      <section className="k-card k-botonera-card">
-        <div className="k-card-cabeza">
-          <div>
-            <h2>Módulos</h2>
-            <p>Todo lo que necesitás para vender, a un clic</p>
-          </div>
-        </div>
-        <div className="k-botonera">
-          {modulosPrincipales().map((m) => (
-            <Link key={m.to} to={m.to} className="k-boton-modulo">
-              <span className={`k-boton-icono tono-${m.tono}`}><m.Icono size={22} /></span>
-              <span className="k-boton-textos">
-                <span className="k-boton-titulo">{m.titulo}</span>
-                <span className="k-boton-desc">{m.desc}</span>
-              </span>
-              {badge[m.clave] > 0 ? <span className={`k-boton-badge ${m.clave === 'hoy' ? '' : 'neutro'}`}>{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</span> : <ChevronRight size={16} className="k-boton-flecha" />}
-            </Link>
-          ))}
-        </div>
       </section>
 
       <div className="k-dos-columnas">
@@ -145,62 +166,6 @@ export default function InicioPage() {
               </ul>
             )}
         </section>
-
-        <section className="k-card">
-          <div className="k-card-cabeza">
-            <div>
-              <h2>Cómo viene el día</h2>
-              <p>Tu cola de trabajo</p>
-            </div>
-            <Link to="/hoy" className="k-link">Abrir <ArrowRight size={14} /></Link>
-          </div>
-          {cargando ? <Esqueletos filas={6} /> : (
-            <ul className="k-estados">
-              {estados.map((e) => (
-                <li key={e.titulo}>
-                  <span className={`k-estado-icono tono-${e.tono}`}><e.Icono size={16} /></span>
-                  <span className="k-estado-titulo">{e.titulo}</span>
-                  <span className="k-estado-barra"><span className={`tono-${e.tono}`} style={{ width: `${((e.valor || 0) / maxEstado) * 100}%` }} /></span>
-                  <b>{e.valor ?? '—'}</b>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
-
-      <div className="k-dos-columnas">
-        <section className="k-card">
-          <div className="k-card-cabeza">
-            <div>
-              <h2>Leads de los últimos 14 días</h2>
-              <p>{cargando ? ' ' : `${datos.leads14} en total`}</p>
-            </div>
-            <Link to="/dashboard" className="k-link">Reportes <ArrowRight size={14} /></Link>
-          </div>
-          {cargando ? <span className="k-esqueleto k-esq-grafico" /> : (
-            <div className="k-grafico">
-              <ResponsiveContainer width="100%" height={220}>
-                <BarChart data={datos.serie} margin={{ top: 8, right: 4, left: -22, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="k-barra" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0" stopColor="#2EC4FF" />
-                      <stop offset="1" stopColor="#1A4DFF" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid vertical={false} stroke="#EDF1F7" />
-                  <XAxis dataKey="dia" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#8A96AD' }} interval={1} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#8A96AD' }} />
-                  <Tooltip cursor={{ fill: 'rgba(31, 91, 255, 0.06)' }} content={<TooltipLeads />} />
-                  <Bar dataKey="n" radius={[6, 6, 0, 0]} maxBarSize={28}>
-                    {datos.serie.map((d, i) => <Cell key={d.clave} fill={i === datos.serie.length - 1 ? 'url(#k-barra)' : '#C9D7FF'} />)}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </section>
-
         <section className="k-card">
           <div className="k-card-cabeza">
             <div>
@@ -227,6 +192,37 @@ export default function InicioPage() {
           )}
         </section>
       </div>
+
+      <section className="k-card">
+        <div className="k-card-cabeza">
+          <div>
+            <h2>Leads de los últimos 14 días</h2>
+            <p>{cargando ? ' ' : `${datos.leads14} en total`}</p>
+          </div>
+          <Link to="/dashboard" className="k-link">Reportes <ArrowRight size={14} /></Link>
+        </div>
+        {cargando ? <span className="k-esqueleto k-esq-grafico" /> : (
+          <div className="k-grafico">
+            <ResponsiveContainer width="100%" height={220}>
+              <BarChart data={datos.serie} margin={{ top: 8, right: 4, left: -22, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="k-barra" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#2EC4FF" />
+                    <stop offset="1" stopColor="#1A4DFF" />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} stroke="#EDF1F7" />
+                <XAxis dataKey="dia" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#8A96AD' }} interval={1} />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#8A96AD' }} />
+                <Tooltip cursor={{ fill: 'rgba(31, 91, 255, 0.06)' }} content={<TooltipLeads />} />
+                <Bar dataKey="n" radius={[6, 6, 0, 0]} maxBarSize={28}>
+                  {datos.serie.map((d, i) => <Cell key={d.clave} fill={i === datos.serie.length - 1 ? 'url(#k-barra)' : '#C9D7FF'} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
 
       {extras.length > 0 && (
         <section className="k-card">

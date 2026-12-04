@@ -6,10 +6,11 @@ import {
 } from 'lucide-react'
 
 // tono: color del ícono (azul | celeste | navy | violeta | verde | ambar)
+// corto: nombre para los botones cuadrados (si no tiene, se usa el título)
 export function modulosPrincipales() {
   return [
-    { to: '/hoy', titulo: 'Para vender hoy', desc: 'A quién hablarle primero', Icono: Target, tono: 'azul', clave: 'hoy' },
-    { to: '/agente', titulo: 'Chats y agente', desc: 'WhatsApp e Instagram en vivo', Icono: MessagesSquare, tono: 'celeste', clave: 'chats' },
+    { to: '/hoy', titulo: 'Para vender hoy', corto: 'Vender hoy', desc: 'A quién hablarle primero', Icono: Target, tono: 'azul', clave: 'hoy' },
+    { to: '/agente', titulo: 'Chats y agente', corto: 'Chats', desc: 'WhatsApp e Instagram en vivo', Icono: MessagesSquare, tono: 'celeste', clave: 'chats' },
     { to: '/leads', titulo: 'Leads', desc: 'Todos los interesados', Icono: Users, tono: 'navy', clave: 'leads' },
     { to: '/agenda', titulo: 'Agenda', desc: 'Visitas y seguimientos', Icono: CalendarDays, tono: 'violeta', clave: 'agenda' },
     { to: '/ventas', titulo: 'Ventas', desc: 'Registrar y ver ventas', Icono: DollarSign, tono: 'verde', clave: 'ventas' },
