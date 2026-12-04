@@ -75,6 +75,9 @@ kbd {
   overflow-x: hidden;
 }
 .main-content { transition: margin-left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Que una tabla ancha no empuje toda la pantalla: la tabla se desplaza sola dentro de su tarjeta */
+.main-content { min-width: 0; }
+.card-body-flush { overflow-x: auto; }
 .sidebar-brand { padding: 20px 18px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .sidebar-nav { padding: 10px 12px; gap: 0; }
 .sidebar-section-label { color: rgba(255, 255, 255, 0.36); font-size: 0.64rem; font-weight: 600; letter-spacing: 0.14em; padding: 18px 12px 6px; white-space: nowrap; }
@@ -232,26 +235,41 @@ kbd {
 .k-link:hover { background: rgba(31, 91, 255, 0.06); }
 .k-vacio { padding: 28px; text-align: center; color: var(--k-texto-2); font-size: 0.88rem; }
 
-/* Botonera central */
-.k-botonera { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.k-boton-modulo {
-  position: relative; display: flex; align-items: center; gap: 14px; padding: 16px;
-  background: #fff; border: 1px solid var(--k-borde); border-radius: 14px; text-align: left;
-  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s, background 0.15s;
+/* Botonera central: botones cuadrados, uno por módulo */
+.k-botonera { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; container-type: inline-size; }
+.k-tile {
+  position: relative; aspect-ratio: 1; max-height: 180px; min-height: 112px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 14px 10px; text-align: center; color: var(--k-texto);
+  background: #fff; border: 1px solid var(--k-borde); border-radius: 18px;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.k-boton-modulo:hover { border-color: rgba(31, 91, 255, 0.45); box-shadow: 0 8px 22px rgba(31, 91, 255, 0.10); transform: translateY(-1px); }
-.k-boton-modulo:active { transform: scale(0.985); }
-.k-boton-modulo:focus-visible { outline: 2px solid var(--k-azul); outline-offset: 2px; }
-.k-boton-icono { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--t-suave); color: var(--t); }
-.k-boton-icono.tono-azul { background: var(--k-degrade); color: #fff; }
-.k-boton-textos { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.k-boton-titulo { font-size: 0.9rem; font-weight: 650; color: var(--k-texto); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.k-boton-desc { font-size: 0.76rem; color: var(--k-texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.k-boton-flecha { color: #B5BFD1; flex: none; transition: transform 0.15s, color 0.15s; }
-.k-boton-modulo:hover .k-boton-flecha { color: var(--k-azul); transform: translateX(2px); }
-.k-boton-badge { min-width: 26px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--k-azul); color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; flex: none; font-variant-numeric: tabular-nums; }
-
-.k-boton-badge.neutro { background: var(--k-fondo); color: var(--k-texto-2); border: 1px solid var(--k-borde); }
+.k-tile:hover { border-color: rgba(31, 91, 255, 0.45); box-shadow: 0 10px 24px rgba(31, 91, 255, 0.12); transform: translateY(-2px); }
+.k-tile:active { transform: scale(0.97); }
+.k-tile:focus-visible { outline: 2px solid var(--k-azul); outline-offset: 2px; }
+.k-tile-icono { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; flex: none; background: var(--t-suave); color: var(--t); transition: transform 0.15s; }
+.k-tile:hover .k-tile-icono { transform: scale(1.05); }
+.k-tile-titulo { font-size: 0.92rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.005em; }
+.k-tile-desc { font-size: 0.74rem; color: var(--k-texto-2); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 100%; }
+.k-tile-badge { position: absolute; top: 10px; right: 10px; min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; background: #FF4D5E; color: #fff; font-size: 0.72rem; font-weight: 700; display: grid; place-items: center; font-variant-numeric: tabular-nums; box-shadow: 0 2px 6px rgba(255, 77, 94, 0.35); }
+.k-tile-badge.neutro { background: var(--k-fondo); color: var(--k-texto-2); border: 1px solid var(--k-borde); box-shadow: none; }
+/* El principal ("Vender hoy") resalta con la marca */
+.k-tile.principal {
+  color: #fff; border-color: transparent;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(46, 196, 255, 0.45) 0%, transparent 60%), linear-gradient(160deg, #1F5BFF 0%, #12224A 100%);
+  box-shadow: 0 10px 24px rgba(31, 91, 255, 0.28);
+}
+.k-tile.principal:hover { border-color: transparent; box-shadow: 0 14px 30px rgba(31, 91, 255, 0.36); }
+.k-tile.principal .k-tile-icono { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.k-tile.principal .k-tile-desc { color: rgba(226, 233, 255, 0.82); }
+.k-tile.principal .k-tile-badge { background: #fff; color: var(--k-azul); box-shadow: none; }
+@container (max-width: 600px) {
+  .k-tile { gap: 6px; padding: 10px 6px; border-radius: 16px; }
+  .k-tile-desc { display: none; }
+  .k-tile-icono { width: 46px; height: 46px; border-radius: 14px; }
+  .k-tile-titulo { font-size: 0.84rem; }
+  .k-tile-badge { top: 7px; right: 7px; }
+}
 
 .k-dos-columnas { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 
@@ -268,8 +286,8 @@ kbd {
 .k-chip.suave { background: var(--t-suave, #EEF2F8); color: var(--t, var(--k-texto-2)); }
 @media (max-width: 1180px) { .k-lista-fila .k-chip.suave { display: none; } }
 
-.k-estados { list-style: none; display: grid; gap: 15px; }
-.k-estados li { display: grid; grid-template-columns: 30px minmax(120px, 1fr) 1fr 28px; align-items: center; gap: 10px; font-size: 0.83rem; }
+.k-estados { list-style: none; display: grid; grid-template-columns: 30px max-content minmax(48px, 1fr) 28px; gap: 15px 10px; }
+.k-estados li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; gap: 10px; font-size: 0.83rem; }
 .k-estado-icono { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--t-suave); color: var(--t); }
 .k-estado-titulo { color: var(--k-texto); font-weight: 500; }
 .k-estado-barra { height: 6px; border-radius: 999px; background: var(--k-borde-2); overflow: hidden; }
@@ -295,13 +313,11 @@ kbd {
 .k-herramienta:hover { border-color: rgba(31, 91, 255, 0.45); color: var(--k-azul); }
 .k-herramienta:hover svg { color: var(--k-azul); }
 
-@media (max-width: 1280px) { .k-botonera { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1200px) {
   .k-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .k-dos-columnas { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
-  .k-botonera { grid-template-columns: 1fr; }
   .k-kpis { gap: 10px; }
   .k-hero-acciones .btn-secondary { display: none; }
 }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight, Settings } from 'lucide-react'
+import { ArrowRight, Settings, LayoutGrid } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { useCrmConfig } from '../hooks/useCrmConfig'
 import { useInicio } from '../hooks/useInicio'
@@ -39,16 +39,19 @@ export default function InicioMovil() {
         <Link to="/hoy" className="mv-k-hero-boton">Empezar a vender <ArrowRight size={18} /></Link>
       </div>
 
+      <div className="mv-seccion-titulo"><span>Módulos</span></div>
       <div className="mv-k-botonera">
         {modulosPrincipales().map((m) => (
-          <Link key={m.to} to={m.to} className="mv-k-modulo">
-            <span className={`mv-k-modulo-icono tono-${m.tono}`}>
-              <m.Icono size={24} strokeWidth={1.9} />
-              {badge[m.clave] > 0 && <b>{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</b>}
-            </span>
-            <span>{m.titulo === 'Para vender hoy' ? 'Vender hoy' : m.titulo === 'Chats y agente' ? 'Chats' : m.titulo}</span>
+          <Link key={m.to} to={m.to} className={`mv-k-modulo${m.clave === 'hoy' ? ' principal' : ''}`} aria-label={m.titulo}>
+            {badge[m.clave] > 0 && <b className="mv-k-modulo-badge">{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</b>}
+            <span className={`mv-k-modulo-icono tono-${m.tono}`}><m.Icono size={24} strokeWidth={1.9} /></span>
+            <span className="mv-k-modulo-nombre">{m.corto || m.titulo}</span>
           </Link>
         ))}
+        <Link to="/mas" className="mv-k-modulo" aria-label="Más herramientas y ajustes">
+          <span className="mv-k-modulo-icono tono-gris"><LayoutGrid size={24} strokeWidth={1.9} /></span>
+          <span className="mv-k-modulo-nombre">Más</span>
+        </Link>
       </div>
 
       {!datos && <div className="mv-grupo mv-k-esq-grupo">{[0, 1, 2].map((i) => <span key={i} className="mv-k-esq fila" />)}</div>}
