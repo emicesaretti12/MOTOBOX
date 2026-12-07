@@ -4,6 +4,7 @@ import App from './App.jsx'
 import './index.css'
 import './movil.css'
 import './kyrios.css'
+import './pulido.css'
 import './actualizarApp'
 import './sinZoom'
 

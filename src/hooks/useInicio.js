@@ -29,7 +29,7 @@ export function useInicio() {
         .or('prioridad.eq.alta,estado.eq.nuevo,forma_pago.in.(contado,tarjeta),estado_dni.eq.aprobado').order('id'))),
       traerTodos(() => mios(supabase.from('leads').select('id, created_at, origen').gte('created_at', hace14).is('duplicado_de', null).order('id'))),
       supabase.from('ventas').select('fecha_venta').gte('fecha_venta', hace62).limit(2000),
-      contar(supabase.from('inventario_motos').select('id', { count: 'exact', head: true }).eq('estado', 'disponible')),
+      contar(supabase.from('inventario_motos').select('id', { count: 'exact', head: true }).eq('estado', 'disponible').or('notas.is.null,notas.not.like."Catálogo oficial*"')), // solo stock propio, no el catálogo de marcas
     ])
     const c = colaDeHoy(cola.data || [], ahora)
     const serie = serieDiaria((recientes.data || []).map((l) => l.created_at), ahora, 14)
