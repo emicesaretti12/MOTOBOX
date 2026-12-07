@@ -4,12 +4,32 @@ import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { Plus, Search, X, Edit, Trash2, Package, Eye, Upload, Globe, Star, CheckCircle, AlertCircle, Sparkles, Image as ImageIcon, Layers, ChevronLeft, ChevronRight } from 'lucide-react'
 import { uploadOptimizedImage } from '../lib/imageOptimizer'
+import { esCatalogo, miniatura } from '../lib/catalogo'
 
 const STATUS_LABELS = { disponible: 'Disponible', reservada: 'Reservada', vendida: 'Vendida' }
 const STATUS_BADGE = { disponible: 'nuevo', reservada: 'en_negociacion', vendida: 'venta_cerrada' }
 const CAT_LABELS = { economica: 'Económica & Urbana', diario: 'Uso Diario & Sport', viajar: 'Aventura & Sierras' }
 
 function fmt$(v) { return v ? '$' + Number(v).toLocaleString('es-AR') : '-' }
+const POR_PAGINA = 48
+// En el CRM hay marcas cargadas como "HONDA", "motomel" o "kove": se muestran prolijas.
+const MARCAS_ESPECIALES = { kove: 'KOVE', cfmoto: 'CFMoto', tvs: 'TVS', bmw: 'BMW', ktm: 'KTM' }
+function nombreMarca(m) {
+  const t = String(m || '').trim()
+  const k = t.toLowerCase()
+  if (MARCAS_ESPECIALES[k]) return MARCAS_ESPECIALES[k]
+  if (t === t.toUpperCase() || t === t.toLowerCase()) return k.replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase())
+  return t
+}
+
+function FotoTarjeta({ src, alt }) {
+  const [url, setUrl] = useState(() => miniatura(src))
+  const [cargada, setCargada] = useState(false)
+  return (
+    <img src={url} alt={alt} loading="lazy" decoding="async" className={cargada ? 'cargada' : ''}
+      onLoad={() => setCargada(true)} onError={() => { if (url !== src) setUrl(src) }} />
+  )
+}
 
 export default function InventoryPage() {
   const { isAdmin } = useAuth()
@@ -19,6 +39,9 @@ export default function InventoryPage() {
   const [search, setSearch] = useState('')
   const [filterEstado, setFilterEstado] = useState('')
   const [filterWeb, setFilterWeb] = useState('all') // all | web | destacadas | offline
+  const [origen, setOrigen] = useState('todas') // todas | propio | catalogo
+  const [marca, setMarca] = useState('')
+  const [mostrar, setMostrar] = useState(POR_PAGINA)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingItem, setEditingItem] = useState(null)
   const [viewItem, setViewItem] = useState(null)
@@ -69,14 +92,28 @@ export default function InventoryPage() {
     if (filterWeb === 'web' && !i.visible_web) return false
     if (filterWeb === 'destacadas' && (!i.visible_web || !i.destacada)) return false
     if (filterWeb === 'offline' && i.visible_web) return false
+    if (origen === 'propio' && esCatalogo(i)) return false
+    if (origen === 'catalogo' && !esCatalogo(i)) return false
+    if (marca && (i.marca || '').toLowerCase() !== marca) return false
     return true
-  }), [inventory, search, filterEstado, filterWeb])
+  }), [inventory, search, filterEstado, filterWeb, origen, marca])
+
+  // Al cambiar un filtro se vuelve a mostrar la primera tanda (con 400 motos, pintar todas juntas traba la pantalla)
+  useEffect(() => { setMostrar(POR_PAGINA) }, [search, filterEstado, filterWeb, origen, marca])
+
+  const marcas = useMemo(() => {
+    const m = new Map()
+    inventory.forEach((i) => { const k = (i.marca || '').trim().toLowerCase(); if (!k) return; const e = m.get(k) || { k, nombre: nombreMarca(i.marca), n: 0 }; e.n++; m.set(k, e) })
+    return [...m.values()].sort((a, b) => b.n - a.n)
+  }, [inventory])
 
   const stats = useMemo(() => ({
     total: inventory.length,
     disponibles: inventory.filter(i => i.estado === 'disponible').length,
     enWeb: inventory.filter(i => i.visible_web).length,
     destacadas: inventory.filter(i => i.visible_web && i.destacada).length,
+    propias: inventory.filter(i => !esCatalogo(i)).length,
+    propiasDisponibles: inventory.filter(i => !esCatalogo(i) && i.estado === 'disponible').length,
     valorStock: inventory.filter(i => i.estado === 'disponible').reduce((s, i) => s + (Number(i.precio) || 0), 0)
   }), [inventory])
 
@@ -284,23 +321,23 @@ export default function InventoryPage() {
       <div className="stats-row">
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon blue"><Package size={20} /></div></div>
-          <div className="stat-card-value">{stats.total}</div>
-          <div className="stat-card-label">Total Inventario</div>
+          <div className="stat-card-value">{stats.propias}</div>
+          <div className="stat-card-label">Stock propio</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon green"><Package size={20} /></div></div>
-          <div className="stat-card-value">{stats.disponibles}</div>
-          <div className="stat-card-label">Disponibles</div>
+          <div className="stat-card-value">{stats.propiasDisponibles}</div>
+          <div className="stat-card-label">Disponibles en el local</div>
         </div>
-        <div className="stat-card" style={{ border: '2px solid rgba(37,99,235,0.25)', background: 'rgba(37,99,235,0.02)' }}>
+        <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon purple"><Globe size={20} /></div></div>
-          <div className="stat-card-value" style={{ color: '#2563EB' }}>{stats.enWeb}</div>
-          <div className="stat-card-label">🌐 En Catálogo Web</div>
+          <div className="stat-card-value">{stats.enWeb}</div>
+          <div className="stat-card-label">Publicadas en la web</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon yellow"><Star size={20} /></div></div>
           <div className="stat-card-value">{stats.destacadas}</div>
-          <div className="stat-card-label">⭐ Destacadas en Home</div>
+          <div className="stat-card-label">Destacadas en la portada</div>
         </div>
       </div>
 
@@ -322,10 +359,25 @@ export default function InventoryPage() {
         </div>
 
         {isAdmin && (
-          <button className="btn btn-primary btn-sm" onClick={() => openModal(null, true)} style={{ background: '#DC2626', borderColor: '#DC2626', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Plus size={16} /> Publicar Moto en la Web
+          <button className="btn btn-primary btn-sm" onClick={() => openModal(null, true)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Plus size={16} /> Cargar moto
           </button>
         )}
+      </div>
+
+      {/* Origen y marca */}
+      <div className="p-inv-filtros">
+        <div className="segmented-filters">
+          <button className={`segmented-filter-btn ${origen === 'todas' ? 'active' : ''}`} onClick={() => setOrigen('todas')}>Todo</button>
+          <button className={`segmented-filter-btn ${origen === 'propio' ? 'active' : ''}`} onClick={() => setOrigen('propio')}>Stock propio ({stats.propias})</button>
+          <button className={`segmented-filter-btn ${origen === 'catalogo' ? 'active' : ''}`} onClick={() => setOrigen('catalogo')}>Catálogo de marcas ({inventory.length - stats.propias})</button>
+        </div>
+      </div>
+      <div className="p-chips" style={{ marginBottom: 14 }} role="group" aria-label="Filtrar por marca">
+        <button className={`p-chip ${marca === '' ? 'activa' : ''}`} onClick={() => setMarca('')}>Todas las marcas</button>
+        {marcas.map((m) => (
+          <button key={m.k} className={`p-chip ${marca === m.k ? 'activa' : ''}`} onClick={() => setMarca(marca === m.k ? '' : m.k)}>{m.nombre} <b>{m.n}</b></button>
+        ))}
       </div>
 
       {/* Search & Status Filters */}
@@ -364,58 +416,38 @@ export default function InventoryPage() {
               </div>
             </div>
           </div>
-        ) : filtered.map(item => {
+        ) : filtered.slice(0, mostrar).map(item => {
           const itemImgs = Array.isArray(item.imagenes) && item.imagenes.length ? item.imagenes : (item.imagen_url ? [item.imagen_url] : [])
           const coverImg = item.imagen_url || itemImgs[0]
 
           return (
-            <div key={item.id} className="inventory-card" style={{ border: item.visible_web ? '1px solid rgba(37,99,235,0.35)' : '1px solid var(--gray-200)' }}>
-              <div className="inventory-card-top">
-                <div className="inventory-card-badge" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+            <div key={item.id} className={`inventory-card ${item.visible_web ? 'en-web' : ''}`}>
+              <button type="button" className="p-inv-foto" onClick={() => openDetailView(item)} aria-label={`Ver ${item.marca} ${item.modelo}`}>
+                {coverImg ? <FotoTarjeta src={coverImg} alt={`${item.marca} ${item.modelo}`} /> : <Package size={40} className="p-inv-sinfoto" />}
+                <span className="p-inv-badges">
                   <span className={`badge badge-${STATUS_BADGE[item.estado]}`}>{STATUS_LABELS[item.estado]}</span>
-                  {item.visible_web ? (
-                    <span className="badge" style={{ background: 'rgba(22,163,74,0.1)', color: '#16A34A', fontSize: '0.625rem', fontWeight: 700 }}>
-                      🌐 En Web
-                    </span>
-                  ) : (
-                    <span className="badge" style={{ background: 'var(--gray-100)', color: 'var(--gray-500)', fontSize: '0.625rem' }}>
-                      🔒 Oculta
-                    </span>
-                  )}
-                  {item.destacada && item.visible_web && (
-                    <span className="badge" style={{ background: '#FEF3C7', color: '#B45309', fontSize: '0.625rem', fontWeight: 700 }}>
-                      ⭐ Portada
-                    </span>
-                  )}
-                </div>
-
-                {coverImg ? (
-                  <div style={{ position: 'relative', cursor: 'pointer' }} onClick={() => openDetailView(item)}>
-                    <img src={coverImg} alt={`${item.marca} ${item.modelo}`} style={{ width: 68, height: 68, borderRadius: 8, objectFit: 'cover', border: '1px solid var(--gray-200)' }} />
-                    {itemImgs.length > 1 && (
-                      <span style={{ position: 'absolute', bottom: -4, right: -4, background: 'rgba(24,24,27,0.85)', color: '#fff', fontSize: '0.55rem', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
-                        📷 {itemImgs.length}
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="inventory-card-icon" style={{ cursor: 'pointer' }} onClick={() => openDetailView(item)}><Package size={32} /></div>
-                )}
-              </div>
+                  {item.visible_web
+                    ? <span className="badge" style={{ background: 'rgba(22,163,74,0.12)', color: '#15803D' }}>En la web</span>
+                    : <span className="badge" style={{ background: 'rgba(90,103,130,0.12)', color: 'var(--k-texto-2)' }}>Oculta</span>}
+                  {item.destacada && item.visible_web && <span className="badge" style={{ background: '#FEF3C7', color: '#B45309' }}>Portada</span>}
+                </span>
+                {itemImgs.length > 1 && <span className="p-inv-fotos">{itemImgs.length} fotos</span>}
+              </button>
 
               <div className="inventory-card-body">
-                <div className="inventory-card-title" style={{ fontSize: '1.05rem', fontWeight: 800 }}>{item.marca} {item.modelo}</div>
+                <div className="p-inv-marca">{nombreMarca(item.marca)}{esCatalogo(item) ? ' · catálogo' : ''}</div>
+                <div className="inventory-card-title">{item.modelo}</div>
                 <div className="inventory-card-specs">
                   {item.anio && <span className="inventory-spec">{item.anio}</span>}
                   {item.color && <span className="inventory-spec">{item.color}</span>}
                   {item.cilindrada && <span className="inventory-spec">{item.cilindrada} cc</span>}
-                  {item.categoria && <span className="inventory-spec" style={{ background: 'rgba(37,99,235,0.06)', color: '#2563EB' }}>{CAT_LABELS[item.categoria] || item.categoria}</span>}
+                  {item.categoria && <span className="inventory-spec">{CAT_LABELS[item.categoria] || item.categoria}</span>}
                 </div>
-                <div className="inventory-card-price" style={{ fontSize: '1.2rem', fontWeight: 800, color: '#DC2626' }}>{fmt$(item.precio)}</div>
+                <div className={`inventory-card-price ${item.precio ? '' : 'sin-precio'}`}>{item.precio ? fmt$(item.precio) : 'Sin precio cargado'}</div>
               </div>
 
               {/* Action Toolbar */}
-              <div className="inventory-card-actions" style={{ flexWrap: 'wrap', gap: 4 }}>
+              <div className="inventory-card-actions">
                 <button className="btn btn-ghost btn-sm" onClick={() => openDetailView(item)} title="Ver Galería y Ficha"><Eye size={14} /> Ver</button>
                 
                 {isAdmin && (
@@ -447,6 +479,12 @@ export default function InventoryPage() {
           )
         })}
       </div>
+
+      {filtered.length > mostrar && (
+        <div className="p-inv-mas">
+          <button className="btn btn-secondary" onClick={() => setMostrar((n) => n + POR_PAGINA)}>Ver más ({filtered.length - mostrar})</button>
+        </div>
+      )}
 
       {/* DETAIL MODAL WITH MULTI-PHOTO INTERACTIVE SLIDER */}
       {viewItem && (() => {
