@@ -1,6 +1,7 @@
 // Base de datos de prueba en memoria (PGlite = Postgres 17 real dentro de Node).
 // Carga: imitación de Supabase + esquema real de producción + la migración 008.
 import { PGlite } from '@electric-sql/pglite'
+import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -106,4 +107,30 @@ export async function historial(db, leadId) {
     [leadId]
   )
   return rows
+}
+
+// ---------------------------------------------------------------------------------------------
+// Kyrios multicuenta: esquema completo de producción + migración 038.
+// `antes` corre sobre el esquema viejo (para probar que lo que ya existe queda en Motobox).
+
+export const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
+
+export async function crearBaseKyrios({ antes } = {}) {
+  const db = new PGlite({ extensions: { pg_trgm } })
+  await db.exec(leerSql('tests/sql/fixtures/supabase_stub.sql'))
+  await db.exec('CREATE EXTENSION pg_trgm')
+  await db.exec(leerSql('tests/sql/fixtures/produccion_completa.sql'))
+  if (antes) await antes(db)
+  await db.exec(leerSql('supabase/migrations/038_kyrios_multicuenta.sql'))
+  return db
+}
+
+// Usuario de auth sin perfil (como queda alguien que se registra solo).
+export async function crearUsuarioAuth(db, id, email, { meta = null, app = null } = {}) {
+  await db.query('INSERT INTO auth.users (id, email, raw_user_meta_data, raw_app_meta_data) VALUES ($1, $2, $3, $4)',
+    [id, email, meta, app])
+}
+
+export async function filas(db, sql, args = []) {
+  return (await db.query(sql, args)).rows
 }

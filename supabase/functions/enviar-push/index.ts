@@ -12,11 +12,14 @@ import { textoAviso, destinatarios } from './logica.ts'
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
 let vapidListo = false
 async function prepararVapid() {
   if (vapidListo) return true
   const [{ data: pub }, { data: priv }] = await Promise.all([
-    db.from('crm_config').select('valor').eq('clave', 'push_vapid_publica').maybeSingle(),
+    db.from('crm_config').select('valor').eq('cuenta_id', MOTOBOX).eq('clave', 'push_vapid_publica').maybeSingle(),
     db.from('secretos_internos').select('valor').eq('clave', 'vapid_privada').maybeSingle(),
   ])
   const publica = typeof pub?.valor === 'string' ? pub.valor : ''
@@ -40,13 +43,13 @@ Deno.serve(async (req) => {
   try { body = await req.json() } catch { return json({ error: 'Pedido inválido' }, 400) }
 
   const { data: lead } = await db.from('leads')
-    .select('id, nombre, modelo_interes, forma_pago, caliente_motivo, bcra_resultado, origen, vendedor_asignado, caliente_atendido_at')
+    .select('id, cuenta_id, nombre, modelo_interes, forma_pago, caliente_motivo, bcra_resultado, origen, vendedor_asignado, caliente_atendido_at')
     .eq('id', String(body.lead_id ?? '')).maybeSingle()
   if (!lead || lead.caliente_atendido_at) return json({ ok: true, enviados: 0 })
 
   let admins: string[] = []
   if (!lead.vendedor_asignado) {
-    const { data } = await db.from('profiles').select('id').eq('role', 'admin')
+    const { data } = await db.from('profiles').select('id').eq('role', 'admin').eq('cuenta_id', lead.cuenta_id)
     admins = (data ?? []).map((p) => p.id)
   }
   const usuarios = destinatarios(lead.vendedor_asignado, admins)

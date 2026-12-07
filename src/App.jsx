@@ -25,20 +25,30 @@ import { puedeVerificar } from './lib/verificacion'
 import { useEsMovil } from './movil/useEsMovil'
 import CalculadoraPage from './pages/CalculadoraPage'
 import AppMovil from './movil/AppMovil'
+import RegistroPage from './pages/RegistroPage'
+import AltaPage from './pages/AltaPage'
+import ConectarMetaPage from './pages/ConectarMetaPage'
+import { necesitaAlta } from './lib/cuenta'
+
+function Cargando() {
+  return (
+    <div className="spinner-overlay" style={{ minHeight: '100vh' }}>
+      <div className="spinner" />
+    </div>
+  )
+}
 
 function ProtectedRoute({ children, adminOnly = false }) {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, cuenta, loading } = useAuth()
 
-  if (loading) {
-    return (
-      <div className="spinner-overlay" style={{ minHeight: '100vh' }}>
-        <div className="spinner" />
-      </div>
-    )
-  }
+  if (loading) return <Cargando />
 
-  if (!user || !profile) {
+  if (!user) {
     return <Navigate to="/login" replace />
+  }
+  // Recién registrado (sin concesionaria) o admin que no terminó el alta: al asistente.
+  if (!profile || (profile.role === 'admin' && necesitaAlta({ user, profile, cuenta }))) {
+    return <Navigate to="/bienvenida" replace />
   }
 
   if (adminOnly && profile.role !== 'admin') {
@@ -58,20 +68,28 @@ function VerificadorRoute({ children }) {
 function PublicRoute({ children }) {
   const { user, profile, loading } = useAuth()
 
-  if (loading) {
-    return (
-      <div className="spinner-overlay" style={{ minHeight: '100vh' }}>
-        <div className="spinner" />
-      </div>
-    )
-  }
+  if (loading) return <Cargando />
 
-  if (user && profile) {
-    return <Navigate to="/" replace />
+  if (user) {
+    return <Navigate to={profile ? '/' : '/bienvenida'} replace />
   }
 
   return children
 }
+
+// Asistente de alta y vuelta de Facebook: con sesión, tenga o no concesionaria todavía.
+function SesionRoute({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return <Cargando />
+  if (!user) return <Navigate to="/login" replace />
+  return children
+}
+
+const rutasDeAlta = [
+  <Route key="registro" path="/registro" element={<PublicRoute><RegistroPage /></PublicRoute>} />,
+  <Route key="bienvenida" path="/bienvenida" element={<SesionRoute><AltaPage /></SesionRoute>} />,
+  <Route key="meta" path="/conectar/meta" element={<SesionRoute><ConectarMetaPage /></SesionRoute>} />,
+]
 
 function AppRoutes() {
   // En el celular se usa una app aparte, hecha para el dedo; la versión de escritorio queda igual.
@@ -80,6 +98,7 @@ function AppRoutes() {
     return (
       <Routes>
         <Route path="/login" element={<PublicRoute><LoginPage /></PublicRoute>} />
+        {rutasDeAlta}
         <Route path="/*" element={<ProtectedRoute><AppMovil /></ProtectedRoute>} />
       </Routes>
     )
@@ -94,6 +113,7 @@ function AppRoutes() {
           </PublicRoute>
         }
       />
+      {rutasDeAlta}
       <Route
         path="/"
         element={

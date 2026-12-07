@@ -7,8 +7,8 @@ import InstalarApp from './InstalarApp'
 import AlertaCalientes from './AlertaCalientes'
 import Logo from './Logo'
 import Paleta from './Paleta'
-import { NOMBRE_CUENTA } from '../lib/cuenta'
-import {
+import { nombreCuenta, tieneModulo } from '../lib/cuenta'
+import { Plug,
   LayoutDashboard,
   Users as UsersIcon,
   UserPlus,
@@ -39,7 +39,8 @@ import {
 } from 'lucide-react'
 
 export default function Layout() {
-  const { profile, logout, isAdmin } = useAuth()
+  const { profile, cuenta, logout, isAdmin } = useAuth()
+  const m = (clave) => tieneModulo(cuenta, clave)
   const location = useLocation()
   const navigate = useNavigate()
   const [paleta, setPaleta] = useState(false)
@@ -121,24 +122,25 @@ export default function Layout() {
       { to: '/agente', texto: 'Chats y agente', Icono: MessagesSquare },
       { to: '/leads', texto: 'Leads', Icono: UsersIcon },
       { to: '/agenda', texto: 'Agenda', Icono: Calendar },
-      { to: '/calculadora', texto: 'Calculadora', Icono: Calculator },
-      verVerificacion && { to: '/verificacion', texto: 'Verificación DNI', Icono: ShieldCheck },
+      m('calculadora') && { to: '/calculadora', texto: 'Calculadora', Icono: Calculator },
+      m('dni') && verVerificacion && { to: '/verificacion', texto: 'Verificación DNI', Icono: ShieldCheck },
     ] },
     { titulo: 'Negocio', links: [
       { to: '/ventas', texto: 'Ventas', Icono: DollarSign },
       { to: '/clientes', texto: 'Clientes', Icono: Briefcase },
       { to: '/inventario', texto: 'Inventario', Icono: Package },
-      { to: '/usados', texto: 'Usados', Icono: Gauge },
+      m('usados') && { to: '/usados', texto: 'Usados', Icono: Gauge },
     ] },
     { titulo: 'Resultados', links: [
       { to: '/dashboard', texto: 'Reportes', Icono: LayoutDashboard },
       isAdmin && { to: '/monitor', texto: 'Monitor de vendedores', Icono: Activity },
-      isAdmin && crmConfig?.disponible && { to: '/metricas', texto: 'Métricas DNI', Icono: BarChart3 },
+      isAdmin && m('metricas') && crmConfig?.disponible && { to: '/metricas', texto: 'Métricas DNI', Icono: BarChart3 },
     ] },
     isAdmin && { titulo: 'Administración', links: [
       { to: '/usuarios', texto: 'Usuarios', Icono: UserPlus },
-      { to: '/web-config', texto: 'Web pública', Icono: Globe },
-      { to: '/sorteo', texto: 'Sorteo', Icono: Ticket },
+      cuenta && { to: '/bienvenida?paso=meta', texto: 'Conexiones', Icono: Plug },
+      m('web') && { to: '/web-config', texto: 'Web pública', Icono: Globe },
+      m('sorteo') && { to: '/sorteo', texto: 'Sorteo', Icono: Ticket },
     ] },
   ].filter(Boolean).map((sec) => ({ ...sec, links: sec.links.filter(Boolean) }))
 
@@ -161,7 +163,7 @@ export default function Layout() {
       <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
         <div className="sidebar-grabber" aria-hidden="true" />
         <div className="sidebar-brand">
-          <Link to="/" onClick={() => setSidebarOpen(false)}><Logo tam={36} cuenta={NOMBRE_CUENTA} /></Link>
+          <Link to="/" onClick={() => setSidebarOpen(false)}><Logo tam={36} cuenta={nombreCuenta(cuenta)} /></Link>
         </div>
 
         <nav className="sidebar-nav">

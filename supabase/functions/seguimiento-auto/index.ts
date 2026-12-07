@@ -19,6 +19,9 @@ import {
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
   auth: { persistSession: false, autoRefreshToken: false },
 })
 const sendpulse = env('SENDPULSE_API_URL') && env('SENDPULSE_CLIENT_ID') && env('SENDPULSE_CLIENT_SECRET')
@@ -53,7 +56,7 @@ interface ConfigRecuperoCompleta extends ConfigRecupero {
 }
 
 async function leerConfigRecupero(): Promise<ConfigRecuperoCompleta> {
-  const { data } = await db.from('crm_config').select('clave, valor').like('clave', 'seguimiento_recupero_%')
+  const { data } = await db.from('crm_config').select('clave, valor').eq('cuenta_id', MOTOBOX).like('clave', 'seguimiento_recupero_%')
   const v: Record<string, string> = Object.fromEntries((data ?? []).map((r: { clave: string; valor: string }) => [r.clave.replace('seguimiento_recupero_', ''), String(r.valor ?? '').trim()]))
   const n = (k: string, def: number) => (v[k] !== undefined && v[k] !== '' && !Number.isNaN(Number(v[k])) ? Number(v[k]) : def)
   return {
@@ -81,7 +84,7 @@ async function correrRecupero(ahora: Date, cupoCorrida: number) {
   // Tope por día de Córdoba (UTC-3): cuenta envíos y fallos desde las 00:00 de hoy.
   const inicioDia = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate(), 3))
   if (inicioDia > ahora) inicioDia.setUTCDate(inicioDia.getUTCDate() - 1)
-  const { count } = await db.from('seguimientos').select('id', { count: 'exact', head: true })
+  const { count } = await db.from('seguimientos').select('id', { count: 'exact', head: true }).eq('cuenta_id', MOTOBOX)
     .eq('paso', 'p5_recupero').gte('created_at', inicioDia.toISOString())
   const cupo = Math.min(cupoCorrida, r.maxDia - (count ?? 0))
   res.recupero_cupo_hoy = Math.max(r.maxDia - (count ?? 0), 0)
@@ -89,6 +92,7 @@ async function correrRecupero(ahora: Date, cupoCorrida: number) {
 
   const { data: leads } = await db.from('leads')
     .select('id, nombre, telefono, estado, prioridad, notas, duplicado_de, puntaje_compra, created_at, bot_ultimo_evento_at, primer_contacto_at')
+    .eq('cuenta_id', MOTOBOX)
     .not('telefono', 'is', null)
     .in('estado', ['nuevo', 'contactado', 'perdido'])
     .is('duplicado_de', null)
@@ -143,7 +147,7 @@ async function correrRecupero(ahora: Date, cupoCorrida: number) {
 }
 
 async function leerConfig(): Promise<{ activo: boolean; cfg: ConfigSeguimiento }> {
-  const { data } = await db.from('crm_config').select('clave, valor').like('clave', 'seguimiento_%')
+  const { data } = await db.from('crm_config').select('clave, valor').eq('cuenta_id', MOTOBOX).like('clave', 'seguimiento_%')
   const v: Record<string, string> = Object.fromEntries((data ?? []).map((r: { clave: string; valor: string }) => [r.clave, String(r.valor ?? '')]))
   const textoOVacio = (k: string, def: string) => (v[k] && v[k].trim()) || def
   return {
@@ -211,6 +215,7 @@ Deno.serve(async (req) => {
   const { data: leads, error } = await db.from('leads')
     .select('id, nombre, origen, estado, prioridad, forma_pago, estado_dni, bcra_resultado, modelo_interes, sendpulse_contact_id, bot_ultimo_evento_at, notas, fecha_agenda, duplicado_de, puntaje_compra')
     .gte('bot_ultimo_evento_at', desde)
+    .eq('cuenta_id', MOTOBOX)
     .not('sendpulse_contact_id', 'is', null)
     .in('origen', ['instagram', 'whatsapp'])
     .not('estado', 'in', '(venta_cerrada,perdido,en_negociacion)')
@@ -241,7 +246,7 @@ Deno.serve(async (req) => {
     if (!d) continue
 
     // Lo que pasó en el chat manda: si el cliente espera respuesta o la charla está viva, no se le recuerda nada.
-    const { data: ultimoMsj } = await db.from('agente_eventos').select('autor, created_at')
+    const { data: ultimoMsj } = await db.from('agente_eventos').select('autor, created_at').eq('cuenta_id', MOTOBOX)
       .eq('contact_id', l.sendpulse_contact_id!).in('tipo', ['mensaje_entrante', 'mensaje_saliente'])
       .order('created_at', { ascending: false }).limit(1)
     if (charlaPideEsperar(ultimoMsj?.[0] ?? null, ahora)) continue

@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { LogoIcono } from '../components/Logo'
 import { useAuth } from '../contexts/AuthContext'
+import '../alta.css'
 import { isValidDNI, isValidPassword, getErrorMessage } from '../lib/utils'
 
 export default function LoginPage() {
@@ -13,10 +15,11 @@ export default function LoginPage() {
 
   function validateForm() {
     if (!dni.trim()) {
-      setError('Por favor ingresa tu DNI')
+      setError('Ingresá tu email o tu DNI')
       return false
     }
-    if (!isValidDNI(dni)) {
+    // Los dueños entran con email; los vendedores, con su DNI.
+    if (!dni.includes('@') && !isValidDNI(dni)) {
       setError('DNI inválido (debe tener 7-8 dígitos)')
       return false
     }
@@ -44,7 +47,7 @@ export default function LoginPage() {
       await loginWithDNI(dni.trim(), password)
     } catch (err) {
       const errorMsg = getErrorMessage(err)
-      setError(errorMsg === err.message ? 'DNI o contraseña incorrectos' : errorMsg)
+      setError(errorMsg === err.message ? (/confirm/i.test(err.message) ? 'Confirmá tu email antes de entrar (revisá tu casilla)' : 'Usuario o contraseña incorrectos') : errorMsg)
       console.error('Login error:', err)
     } finally {
       setLoading(false)
@@ -65,7 +68,7 @@ export default function LoginPage() {
         <div className="login-brand">
           <LogoIcono tam={56} />
           <h1 className="login-brand-name">kyrios</h1>
-          <p className="login-brand-sub">CRM para concesionarias · Motobox</p>
+          <p className="login-brand-sub">CRM para concesionarias</p>
         </div>
 
         {/* Divider */}
@@ -85,7 +88,7 @@ export default function LoginPage() {
           )}
 
           <div className="login-field">
-            <label htmlFor="login-dni">DNI</label>
+            <label htmlFor="login-dni">Email o DNI</label>
             <div className="login-input-wrap">
               <svg className="login-input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
@@ -94,7 +97,7 @@ export default function LoginPage() {
               <input
                 id="login-dni"
                 type="text"
-                placeholder="Ingresá tu DNI"
+                placeholder="tu@email.com o tu DNI"
                 value={dni}
                 onChange={(e) => setDni(e.target.value)}
                 required
@@ -157,6 +160,8 @@ export default function LoginPage() {
             )}
           </button>
         </form>
+
+        <p className="login-alta">¿Tu concesionaria todavía no usa Kyrios? <Link to="/registro">Creá tu cuenta</Link></p>
 
         <div className="login-footer">
           <p>Kyrios by SEN &copy; {new Date().getFullYear()}</p>

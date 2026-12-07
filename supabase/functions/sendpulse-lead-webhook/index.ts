@@ -5,6 +5,9 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'x-webhook-secret, content-type',
@@ -82,11 +85,11 @@ Deno.serve(async (req) => {
     // Buscar lead existente por teléfono o email para no duplicar
     let existingLead = null
     if (telefono) {
-      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('telefono', telefono).maybeSingle()
+      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('cuenta_id', MOTOBOX).eq('telefono', telefono).maybeSingle()
       existingLead = data
     }
     if (!existingLead && email) {
-      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('email', email).maybeSingle()
+      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('cuenta_id', MOTOBOX).eq('email', email).maybeSingle()
       existingLead = data
     }
 

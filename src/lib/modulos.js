@@ -2,12 +2,14 @@
 // No se pierde ninguna sección: las principales van grandes en la botonera, el resto en "Más herramientas".
 import {
   Target, MessagesSquare, Users, CalendarDays, DollarSign, Package, Briefcase, Calculator,
-  LayoutDashboard, Activity, BarChart3, UserPlus, Ticket, Globe, Gauge, ShieldCheck,
+  LayoutDashboard, Activity, BarChart3, UserPlus, Ticket, Globe, Gauge, ShieldCheck, Plug,
 } from 'lucide-react'
 
 // tono: color del ícono (azul | celeste | navy | violeta | verde | ambar)
 // corto: nombre para los botones cuadrados (si no tiene, se usa el título)
-export function modulosPrincipales() {
+import { tieneModulo } from './cuenta'
+
+export function modulosPrincipales(cuenta = null) {
   return [
     { to: '/hoy', titulo: 'Para vender hoy', corto: 'Vender hoy', desc: 'A quién hablarle primero', Icono: Target, tono: 'azul', clave: 'hoy' },
     { to: '/agente', titulo: 'Chats y agente', corto: 'Chats', desc: 'WhatsApp e Instagram en vivo', Icono: MessagesSquare, tono: 'celeste', clave: 'chats' },
@@ -17,19 +19,21 @@ export function modulosPrincipales() {
     { to: '/inventario', titulo: 'Inventario', desc: 'Unidades en stock', Icono: Package, tono: 'ambar', clave: 'stock' },
     { to: '/clientes', titulo: 'Clientes', desc: 'Los que ya compraron', Icono: Briefcase, tono: 'navy', clave: 'clientes' },
     { to: '/calculadora', titulo: 'Calculadora', desc: 'Contado, tarjeta y DNI', Icono: Calculator, tono: 'celeste', clave: 'calculadora' },
-  ]
+  ].filter((m) => tieneModulo(cuenta, m.clave))
 }
 
-export function herramientas({ isAdmin = false, verVerificacion = false, verMetricas = false } = {}) {
+export function herramientas({ isAdmin = false, verVerificacion = false, verMetricas = false, cuenta = null } = {}) {
+  const m = (clave) => tieneModulo(cuenta, clave)
   return [
-    verVerificacion && { to: '/verificacion', titulo: 'Verificación DNI', Icono: ShieldCheck },
-    { to: '/usados', titulo: 'Usados', Icono: Gauge },
+    m('dni') && verVerificacion && { to: '/verificacion', titulo: 'Verificación DNI', Icono: ShieldCheck },
+    m('usados') && { to: '/usados', titulo: 'Usados', Icono: Gauge },
     { to: '/dashboard', titulo: 'Reportes', Icono: LayoutDashboard },
     isAdmin && { to: '/monitor', titulo: 'Monitor de vendedores', Icono: Activity },
-    isAdmin && verMetricas && { to: '/metricas', titulo: 'Métricas DNI', Icono: BarChart3 },
+    isAdmin && m('metricas') && verMetricas && { to: '/metricas', titulo: 'Métricas DNI', Icono: BarChart3 },
     isAdmin && { to: '/usuarios', titulo: 'Usuarios', Icono: UserPlus },
-    isAdmin && { to: '/web-config', titulo: 'Web pública', Icono: Globe },
-    isAdmin && { to: '/sorteo', titulo: 'Sorteo', Icono: Ticket },
+    isAdmin && cuenta && { to: '/bienvenida?paso=meta', titulo: 'Conexiones', Icono: Plug },
+    isAdmin && m('web') && { to: '/web-config', titulo: 'Web pública', Icono: Globe },
+    isAdmin && m('sorteo') && { to: '/sorteo', titulo: 'Sorteo', Icono: Ticket },
   ].filter(Boolean)
 }
 

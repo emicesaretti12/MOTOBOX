@@ -22,6 +22,9 @@ import {
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
 const sendpulse = crearClienteSendPulse({ apiUrl: env('SENDPULSE_API_URL'), clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET') })
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { 'Content-Type': 'application/json' } })
 const ahoraAR = () => new Date().toLocaleString('es-AR', { timeZone: 'America/Argentina/Cordoba' })
@@ -30,7 +33,7 @@ const CAMPOS_DIA = 'id, nombre, telefono, modelo_interes, forma_pago, estado, es
 const CAMPOS = 'id, nombre, telefono, dni, dni_titular_relacion, modelo_interes, forma_pago, anticipo, bcra_situacion, bcra_resultado, estado_dni, origen, notas, sendpulse_contact_id'
 
 async function config() {
-  const { data } = await db.from('crm_config').select('clave, valor')
+  const { data } = await db.from('crm_config').select('clave, valor').eq('cuenta_id', MOTOBOX)
     .in('clave', ['aviso_dni_activo', 'aviso_dni_telefono', 'aviso_dni_vendedor_id', 'whatsapp_bot_id', 'push_url',
       'aviso_plantilla', 'aviso_plantilla_idioma', 'aviso_plantilla_ultima'])
   return Object.fromEntries((data ?? []).map((f) => [f.clave, f.valor])) as Record<string, unknown>
@@ -43,7 +46,7 @@ async function anotar(lead: { id: string; notas?: string | null }, texto: string
 
 // Contacto de SendPulse del vendedor (el último que le escribió al bot desde ese número), para pausar a Valen con él.
 async function contactoDe(telefono: string): Promise<string | null> {
-  const { data } = await db.from('agente_eventos').select('contact_id').eq('canal', 'whatsapp')
+  const { data } = await db.from('agente_eventos').select('contact_id').eq('cuenta_id', MOTOBOX).eq('canal', 'whatsapp')
     .like('telefono', `%${telefono.slice(-10)}`).not('contact_id', 'is', null).order('created_at', { ascending: false }).limit(1)
   return data?.[0]?.contact_id ?? null
 }
@@ -55,7 +58,7 @@ async function nombreVendedor(id: unknown): Promise<string> {
 }
 
 async function avisar(leadId: string, cfg: Record<string, unknown>) {
-  const { data: lead } = await db.from('leads').select(CAMPOS).eq('id', leadId).maybeSingle()
+  const { data: lead } = await db.from('leads').select(CAMPOS).eq('id', leadId).eq('cuenta_id', MOTOBOX).maybeSingle()
   // Todo DNI que entra a la cola de verificación (pendiente). Los que el BCRA descartó no llegan acá.
   if (!lead || !lead.dni || (lead.estado_dni !== 'pendiente' && lead.bcra_resultado !== 'apto') || lead.bcra_resultado === 'no_apto') return json({ ok: true, omitido: 'sin DNI para consultar' })
 
@@ -111,7 +114,7 @@ async function despertar(cfg: Record<string, unknown>, botId: string, telefono: 
   if (Number.isFinite(ultima) && Date.now() - ultima < 20 * 36e5) return ' (ya se le mandó la plantilla para que abra el chat)'
   const r = await sendpulse.enviarPlantillaPorTelefono(botId, telefono, plantilla, String(cfg.aviso_plantilla_idioma ?? 'es_AR'))
   if (r.ok) {
-    await db.from('crm_config').update({ valor: new Date().toISOString() }).eq('clave', 'aviso_plantilla_ultima')
+    await db.from('crm_config').update({ valor: new Date().toISOString() }).eq('clave', 'aviso_plantilla_ultima').eq('cuenta_id', MOTOBOX)
     return ' (se le mandó la plantilla para que abra el chat)'
   }
   console.error('No se pudo mandar la plantilla', r.error)
@@ -120,7 +123,7 @@ async function despertar(cfg: Record<string, unknown>, botId: string, telefono: 
 
 // Los avisos que no llegaron por la regla de las 24 h se mandan apenas el vendedor escribe.
 async function entregarEnEspera(cfg: Record<string, unknown>, botId: string, telefono: string, todos = false) {
-  let q = db.from('avisos_dni').select('id, lead_id').is('resultado', null)
+  let q = db.from('avisos_dni').select('id, lead_id').eq('cuenta_id', MOTOBOX).is('resultado', null)
     .gte('enviado_at', new Date(Date.now() - 14 * 24 * 36e5).toISOString()).order('enviado_at', { ascending: true }).limit(8)
   if (!todos) q = q.is('entregado_at', null)
   const { data: avisos } = await q
@@ -144,7 +147,7 @@ async function entregarEnEspera(cfg: Record<string, unknown>, botId: string, tel
 }
 
 async function leadsDelDia(): Promise<LeadAsistente[]> {
-  const { data, error } = await db.from('leads').select(CAMPOS_DIA).in('estado', ['nuevo', 'contactado', 'en_negociacion'])
+  const { data, error } = await db.from('leads').select(CAMPOS_DIA).eq('cuenta_id', MOTOBOX).in('estado', ['nuevo', 'contactado', 'en_negociacion'])
     .is('duplicado_de', null).gte('updated_at', new Date(Date.now() - 45 * 24 * 36e5).toISOString()).limit(2000)
   if (error) console.error('No se pudieron leer los leads', error.message)
   return (data ?? []) as unknown as LeadAsistente[]
@@ -190,7 +193,7 @@ async function asistente(body: Record<string, unknown>, cfg: Record<string, unkn
     texto = textoLista('🆕 *Entraron hoy*', nuevos, 'Hoy todavía no entró nadie nuevo.')
   } else {
     const hoy0 = inicioDelDia(ahora)
-    const { count } = await db.from('avisos_dni').select('id', { count: 'exact', head: true }).is('resultado', null)
+    const { count } = await db.from('avisos_dni').select('id', { count: 'exact', head: true }).eq('cuenta_id', MOTOBOX).is('resultado', null)
       .gte('enviado_at', new Date(Date.now() - 14 * 24 * 36e5).toISOString())
     texto = textoResumen(dia, leads.filter((l) => l.created_at && Date.parse(l.created_at) >= hoy0).length, count ?? 0)
   }
@@ -222,7 +225,7 @@ async function dniDelBoton(crudo: string, telefono: string | null): Promise<stri
     try { const d = JSON.parse(atob(id.replace(/-/g, '+').replace(/_/g, '/'))); if (d?.element_id) elementos.push(String(d.element_id)) } catch { /* no es un id de botón */ }
   }
   if (!elementos.length || !telefono) return null
-  const { data } = await db.from('agente_eventos').select('texto, raw').eq('tipo', 'mensaje_saliente')
+  const { data } = await db.from('agente_eventos').select('texto, raw').eq('cuenta_id', MOTOBOX).eq('tipo', 'mensaje_saliente')
     .like('telefono', `%${telefono.slice(-10)}`).order('created_at', { ascending: false }).limit(60)
   const aviso = (data ?? []).find((e) => elementos.some((el) => JSON.stringify(e.raw ?? {}).includes(el)))
   return /🪪 \*(\d{7,8})\*/.exec(aviso?.texto ?? '')?.[1] ?? null
