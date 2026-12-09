@@ -64,6 +64,8 @@ function describirRespuesta(status: number, cuerpo: unknown): string {
   if (cuerpo && typeof cuerpo === 'object') {
     const c = cuerpo as Record<string, unknown>
     detalle = String(c.message ?? c.error_description ?? c.error ?? JSON.stringify(c))
+    // En los 422 SendPulse explica qué campo rechazó en `errors`; sin eso el log no dice nada útil.
+    if (c.errors && typeof c.errors === 'object') detalle += ` ${JSON.stringify(c.errors)}`
   } else if (typeof cuerpo === 'string') {
     detalle = cuerpo
   }
