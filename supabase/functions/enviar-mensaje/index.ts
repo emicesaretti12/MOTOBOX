@@ -16,8 +16,23 @@ const CORS = {
 const json = (payload: unknown, status = 200) =>
   new Response(JSON.stringify(payload), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-const sendpulse = crearClienteSendPulse({ apiUrl: env('SENDPULSE_API_URL'), clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET') })
 const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
+const apiUrl = env('SENDPULSE_API_URL') || 'https://api.sendpulse.com'
+const sendpulseMotobox = crearClienteSendPulse({ apiUrl, clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET') })
+
+// Kyrios multicuenta: Motobox usa sus credenciales de siempre; las demás cuentas, las que cargaron en el asistente.
+async function sendpulseDe(cuenta: string) {
+  if (cuenta === MOTOBOX) return sendpulseMotobox
+  const { data } = await admin.from('cuenta_secretos').select('valor').eq('cuenta_id', cuenta).eq('proveedor', 'sendpulse').maybeSingle()
+  if (!data?.valor) return null
+  try {
+    const c = JSON.parse(data.valor)
+    return crearClienteSendPulse({ apiUrl, clientId: String(c.id), clientSecret: String(c.secreto) })
+  } catch {
+    return null
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -35,12 +50,15 @@ Deno.serve(async (req) => {
 
   // Con la sesión del usuario: si RLS no le deja ver el lead, no le puede escribir.
   const { data: lead } = await usuario.from('leads')
-    .select('id, nombre, telefono, origen, estado, sendpulse_contact_id, vendedor_asignado')
+    .select('id, cuenta_id, nombre, telefono, origen, estado, sendpulse_contact_id, vendedor_asignado')
     .eq('id', String(body.lead_id ?? '')).maybeSingle()
   if (!lead) return json({ error: 'No tenés acceso a este lead' }, 403)
   if (!lead.sendpulse_contact_id) return json({ error: 'Este lead no tiene chat en SendPulse. Escribile desde el botón WhatsApp.' }, 400)
 
-  const { data: ultimos } = await admin.from('agente_eventos').select('canal, tipo, created_at')
+  const sendpulse = await sendpulseDe(lead.cuenta_id)
+  if (!sendpulse) return json({ error: 'Conectá SendPulse en Configuración para escribir desde el CRM.' }, 400)
+
+  const { data: ultimos } = await admin.from('agente_eventos').select('canal, tipo, created_at').eq('cuenta_id', lead.cuenta_id)
     .eq('contact_id', lead.sendpulse_contact_id).in('tipo', ['mensaje_entrante', 'mensaje_saliente'])
     .order('created_at', { ascending: false }).limit(50)
   const canal = canalDelLead(lead.origen, ultimos?.[0]?.canal ?? null)
@@ -57,7 +75,7 @@ Deno.serve(async (req) => {
 
   const { data: perfil } = await admin.from('profiles').select('full_name').eq('id', quien.user.id).maybeSingle()
   await admin.from('agente_eventos').insert({
-    canal, tipo: 'mensaje_saliente', autor: 'humano', contact_id: lead.sendpulse_contact_id, telefono: lead.telefono,
+    cuenta_id: lead.cuenta_id, canal, tipo: 'mensaje_saliente', autor: 'humano', contact_id: lead.sendpulse_contact_id, telefono: lead.telefono,
     nombre: lead.nombre, lead_id: lead.id, texto, raw: { desde_crm: true, usuario: quien.user.id, vendedor: perfil?.full_name ?? null },
   })
   const cambios: Record<string, unknown> = { ultimo_contacto_at: new Date().toISOString() }

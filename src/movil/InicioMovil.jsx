@@ -6,20 +6,20 @@ import { useInicio } from '../hooks/useInicio'
 import { puedeVerificar } from '../lib/verificacion'
 import { modulosPrincipales, herramientas, saludo, primerNombre } from '../lib/modulos'
 import { nombreVisible } from '../lib/calientes'
-import { NOMBRE_CUENTA } from '../lib/cuenta'
+import { nombreCuenta } from '../lib/cuenta'
 import { LogoIcono } from '../components/Logo'
 import { Pantalla, Avatar, Seccion, Fila } from './ui'
 
 // Inicio del celular: resumen del día arriba, botonera de módulos en el medio y a quién atender primero.
 export default function InicioMovil() {
-  const { profile, isAdmin } = useAuth()
+  const { profile, cuenta, isAdmin } = useAuth()
   const crm = useCrmConfig()
   const { datos, recargar } = useInicio()
   const hoyTexto = (() => { const t = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1) })()
   const num = (v) => (datos ? (v ?? 0) : <span className="mv-k-esq" />)
   const n = datos?.numeros
   const badge = { hoy: n?.total }
-  const extras = herramientas({ isAdmin, verVerificacion: !!crm?.colaDniActiva && puedeVerificar(profile), verMetricas: !!crm?.disponible })
+  const extras = herramientas({ isAdmin, cuenta, verVerificacion: !!crm?.colaDniActiva && puedeVerificar(profile), verMetricas: !!crm?.disponible })
 
   return (
     <Pantalla
@@ -29,7 +29,7 @@ export default function InicioMovil() {
       accion={<Link to="/mas" className="mv-k-yo" aria-label="Mi cuenta y ajustes"><Avatar nombre={profile?.full_name} tam={34} /></Link>}
     >
       <div className="mv-k-hero">
-        <div className="mv-k-hero-marca"><LogoIcono tam={24} /> <span>Kyrios</span> <small>{NOMBRE_CUENTA}</small></div>
+        <div className="mv-k-hero-marca"><LogoIcono tam={24} /> <span>Kyrios</span> <small>{nombreCuenta(cuenta)}</small></div>
         <h1>{saludo()}, {primerNombre(profile?.full_name) || 'equipo'}</h1>
         <div className="mv-k-hero-numeros">
           <Link to="/hoy"><b>{num(n?.total)}</b><span>para atender</span></Link>
@@ -41,7 +41,7 @@ export default function InicioMovil() {
 
       <div className="mv-seccion-titulo"><span>Módulos</span></div>
       <div className="mv-k-botonera">
-        {modulosPrincipales().map((m) => (
+        {modulosPrincipales(cuenta).map((m) => (
           <Link key={m.to} to={m.to} className={`mv-k-modulo${m.clave === 'hoy' ? ' principal' : ''}`} aria-label={m.titulo}>
             {badge[m.clave] > 0 && <b className="mv-k-modulo-badge">{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</b>}
             <span className={`mv-k-modulo-icono tono-${m.tono}`}><m.Icono size={24} strokeWidth={1.9} /></span>

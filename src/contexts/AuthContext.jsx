@@ -1,11 +1,13 @@
 import { createContext, useContext, useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
+import { emailDeUsuario } from '../lib/cuenta'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [cuenta, setCuenta] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -24,6 +26,7 @@ export function AuthProvider({ children }) {
         fetchProfile(session.user.id)
       } else {
         setProfile(null)
+        setCuenta(null)
         setLoading(false)
       }
     })
@@ -31,29 +34,51 @@ export function AuthProvider({ children }) {
     return () => subscription.unsubscribe()
   }, [])
 
+  // Perfil + cuenta (concesionaria). Si la base todavía no tiene la tabla de cuentas (antes de la migración 038)
+  // se lee solo el perfil, como siempre. Un usuario recién registrado no tiene perfil hasta crear su cuenta.
   async function fetchProfile(userId) {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single()
-
+      let { data, error } = await supabase.from('profiles').select('*, cuenta:cuentas(*)').eq('id', userId).maybeSingle()
+      if (error) ({ data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle())
       if (error) throw error
-      setProfile(data)
+      const { cuenta: c = null, ...perfil } = data ?? {}
+      setProfile(data ? perfil : null)
+      setCuenta(c)
     } catch (err) {
       console.error('Error fetching profile:', err)
       setProfile(null)
+      setCuenta(null)
     } finally {
       setLoading(false)
     }
   }
 
-  async function loginWithDNI(dni, password) {
-    const email = `${dni}@motobox-internal.local`
+  // Pestaña del navegador con el nombre de la concesionaria.
+  useEffect(() => {
+    document.title = cuenta?.nombre ? `${cuenta.nombre} | Kyrios` : 'Kyrios'
+  }, [cuenta?.nombre])
+
+  async function recargarPerfil() {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (session?.user) await fetchProfile(session.user.id)
+  }
+
+  // Vendedores con DNI (como siempre) o dueños con su email.
+  async function loginWithDNI(usuario, password) {
+    const email = emailDeUsuario(usuario)
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
       password,
+    })
+    if (error) throw error
+    return data
+  }
+
+  async function registrarse({ nombre, email, password }) {
+    const { data, error } = await supabase.auth.signUp({
+      email: String(email).trim().toLowerCase(),
+      password,
+      options: { data: { full_name: String(nombre).trim() }, emailRedirectTo: `${window.location.origin}/bienvenida` },
     })
     if (error) throw error
     return data
@@ -64,13 +89,17 @@ export function AuthProvider({ children }) {
     if (error) throw error
     setUser(null)
     setProfile(null)
+    setCuenta(null)
   }
 
   const value = {
     user,
     profile,
+    cuenta,
     loading,
     loginWithDNI,
+    registrarse,
+    recargarPerfil,
     logout,
     isAdmin: profile?.role === 'admin',
     isEmpleado: profile?.role === 'empleado',

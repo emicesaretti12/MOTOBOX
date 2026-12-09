@@ -11,7 +11,7 @@ const normal = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[Ì
 
 export default function Paleta({ abierta, onCerrar, extras = {} }) {
   const navigate = useNavigate()
-  const { profile, isAdmin } = useAuth()
+  const { profile, cuenta, isAdmin } = useAuth()
   const [texto, setTexto] = useState('')
   const [leads, setLeads] = useState([])
   const [buscando, setBuscando] = useState(false)
@@ -44,10 +44,10 @@ export default function Paleta({ abierta, onCerrar, extras = {} }) {
   }, [texto, abierta, isAdmin, profile?.id])
 
   const modulos = useMemo(() => {
-    const todos = [...modulosPrincipales(), ...herramientas(extras), { to: '/perfil', titulo: 'Mi perfil', Icono: User }]
+    const todos = [...modulosPrincipales(cuenta), ...herramientas({ ...extras, cuenta }), { to: '/perfil', titulo: 'Mi perfil', Icono: User }]
     const q = normal(texto.trim())
     return q ? todos.filter((m) => normal(m.titulo).includes(q) || normal(m.desc).includes(q)) : todos.slice(0, 8)
-  }, [texto, extras])
+  }, [texto, extras, cuenta])
 
   const items = [
     ...modulos.map((m) => ({ clave: `m${m.to}`, tipo: 'Ir a', titulo: m.titulo, sub: m.desc, Icono: m.Icono, ir: m.to })),

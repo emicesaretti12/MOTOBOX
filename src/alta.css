@@ -1,0 +1,178 @@
+/* =====================================================================
+   ALTA — registro y asistente de 4 pasos de Kyrios (cuentas nuevas).
+   Mismo lenguaje que kyrios.css: navy de noche a la izquierda, contenido claro y aireado.
+   ===================================================================== */
+
+.alta {
+  min-height: 100dvh; display: grid; grid-template-columns: 300px minmax(0, 1fr);
+  background: linear-gradient(to right, var(--k-noche, #060E22) 300px, var(--k-fondo, #F4F6FA) 300px);
+  color: var(--k-texto, #0B1530); font-family: var(--font, Inter, system-ui, sans-serif);
+}
+
+/* ---------- Columna de pasos ---------- */
+.alta-lado {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 28px; padding: 28px 22px;
+  background: radial-gradient(120% 60% at 0% 0%, rgba(34, 181, 255, 0.16) 0%, rgba(34, 181, 255, 0) 60%), var(--k-noche, #060E22);
+  color: #fff;
+}
+.alta-marca { display: flex; align-items: center; gap: 10px; font: 700 1.25rem/1 var(--k-display); letter-spacing: -0.02em; }
+.alta-lado-cuerpo { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+.alta-lado-titulo { margin: 0; color: rgba(255, 255, 255, 0.62); font-size: 0.82rem; font-weight: 550; }
+.alta-pasos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.alta-paso {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; border-radius: 12px;
+  background: transparent; color: rgba(255, 255, 255, 0.72); text-align: left; font: 600 0.92rem/1.25 var(--font); cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.alta-paso small { display: block; color: rgba(255, 255, 255, 0.45); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.alta-paso:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); color: #fff; }
+.alta-paso:disabled { cursor: default; opacity: 0.45; }
+.alta-paso.actual { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.alta-paso-icono {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08); color: rgba(255, 255, 255, 0.85);
+}
+.alta-paso.actual .alta-paso-icono { background: var(--k-degrade); color: #fff; }
+.alta-paso.hecho .alta-paso-icono { background: rgba(34, 197, 94, 0.18); color: #4ADE80; }
+.alta-salir { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: rgba(255, 255, 255, 0.55); font: 600 0.82rem var(--font); cursor: pointer; padding: 6px 0; }
+.alta-salir:hover { color: #fff; }
+
+/* ---------- Contenido ---------- */
+.alta-principal { min-width: 0; display: flex; flex-direction: column; }
+.alta-progreso { height: 3px; background: var(--k-borde-2, #EDF1F6); }
+.alta-progreso span { display: block; height: 100%; background: var(--k-degrade); transition: width 380ms cubic-bezier(0.23, 1, 0.32, 1); }
+.alta-contenido { width: 100%; max-width: 680px; margin: 0 auto; padding: 56px 32px 80px; }
+.alta-contador { margin: 0 0 8px; color: var(--k-azul, #1F5BFF); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.alta-contenido h1 { margin: 0; font: 700 2rem/1.15 var(--k-display); letter-spacing: -0.03em; text-wrap: balance; }
+.alta-bajada { margin: 10px 0 32px; color: var(--k-texto-2, #5A6782); font-size: 1.02rem; line-height: 1.5; max-width: 52ch; }
+
+.alta-form, .alta-bloque { display: flex; flex-direction: column; gap: 18px; }
+.alta-fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.alta-fila-abajo { align-items: end; }
+.alta-campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.alta-campo > span { font-size: 0.84rem; font-weight: 600; color: var(--k-texto, #0B1530); }
+.alta-campo small { color: var(--k-texto-3, #8A96AD); font-size: 0.78rem; line-height: 1.4; }
+.alta-campo input, .alta-campo select {
+  height: 46px; padding: 0 14px; border: 1px solid var(--k-borde, #E3E8F0); border-radius: 12px; background: #fff;
+  color: var(--k-texto, #0B1530); font: 500 0.95rem var(--font); outline: none; transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.alta-campo input::placeholder { color: #A9B3C6; }
+.alta-campo input:focus, .alta-campo select:focus { border-color: var(--k-azul, #1F5BFF); box-shadow: 0 0 0 4px rgba(31, 91, 255, 0.12); }
+
+.alta-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.alta-chip {
+  height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--k-borde, #E3E8F0); background: #fff;
+  color: var(--k-texto-2, #5A6782); font: 600 0.88rem var(--font); cursor: pointer; transition: all 160ms ease;
+}
+.alta-chip:hover { border-color: #C9D3E3; color: var(--k-texto, #0B1530); }
+.alta-chip.activa { background: var(--k-texto, #0B1530); border-color: var(--k-texto, #0B1530); color: #fff; }
+
+.alta-acciones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+
+/* ---------- Botones ---------- */
+.alta-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 12px;
+  border: 1px solid var(--k-borde, #E3E8F0); background: #fff; color: var(--k-texto, #0B1530); font: 650 0.92rem var(--font);
+  cursor: pointer; text-decoration: none; white-space: nowrap; transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.alta-btn:hover:not(:disabled) { border-color: #C9D3E3; box-shadow: var(--k-sombra-alta); }
+.alta-btn:active:not(:disabled) { transform: scale(0.97); }
+.alta-btn:disabled { opacity: 0.5; cursor: default; }
+.alta-btn-primario { background: var(--k-azul, #1F5BFF); border-color: var(--k-azul, #1F5BFF); color: #fff; }
+.alta-btn-primario:hover:not(:disabled) { background: var(--k-azul-hover, #1748D6); border-color: var(--k-azul-hover, #1748D6); }
+.alta-btn-meta { align-self: flex-start; background: #1877F2; border-color: #1877F2; color: #fff; height: 48px; padding: 0 22px; }
+.alta-btn-meta:hover:not(:disabled) { background: #0F66D9; border-color: #0F66D9; }
+.alta-btn-texto { border-color: transparent; background: transparent; color: var(--k-texto-2, #5A6782); }
+.alta-btn-texto:hover:not(:disabled) { border-color: transparent; box-shadow: none; color: var(--k-texto, #0B1530); }
+.alta-btn-chico { height: 34px; padding: 0 12px; font-size: 0.82rem; border-radius: 10px; }
+.alta-btn-ancho { width: 100%; height: 48px; }
+.alta-link { color: var(--k-azul, #1F5BFF); font-weight: 650; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+.alta-link:hover { text-decoration: underline; }
+
+/* ---------- Mensajes ---------- */
+.alta-error { padding: 12px 14px; border-radius: 12px; background: #FEF2F2; border: 1px solid #FECACA; color: #B91C1C; font-size: 0.88rem; font-weight: 550; }
+.alta-aviso { padding: 12px 14px; border-radius: 12px; background: #FFFBEB; border: 1px solid #FDE68A; color: #92400E; font-size: 0.88rem; line-height: 1.45; }
+.alta-conectado { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 999px; background: #ECFDF5; color: #047857; font-size: 0.86rem; font-weight: 600; }
+.alta-texto { margin: 0; color: var(--k-texto-2, #5A6782); line-height: 1.55; font-size: 0.94rem; }
+.alta-lista-check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.alta-lista-check li { display: flex; gap: 10px; align-items: flex-start; color: var(--k-texto, #0B1530); font-size: 0.95rem; line-height: 1.45; }
+.alta-lista-check svg { flex: none; margin-top: 2px; color: #16A34A; }
+
+/* ---------- SendPulse: bots ---------- */
+.alta-bots { display: flex; flex-direction: column; gap: 8px; }
+.alta-bot {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--k-borde, #E3E8F0); border-radius: 14px; background: #fff;
+  cursor: pointer; transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.alta-bot.activa { border-color: rgba(31, 91, 255, 0.45); box-shadow: 0 0 0 3px rgba(31, 91, 255, 0.08); }
+.alta-bot input { width: 18px; height: 18px; accent-color: var(--k-azul, #1F5BFF); }
+.alta-bot b { font-weight: 650; font-size: 0.94rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alta-canal { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: #EEF2F7; color: var(--k-texto-2, #5A6782); }
+.alta-canal-whatsapp { background: #DCFCE7; color: #15803D; }
+.alta-canal-instagram { background: #FCE7F3; color: #BE185D; }
+.alta-canal-messenger { background: #DBEAFE; color: #1D4ED8; }
+
+/* ---------- Plantillas ---------- */
+.alta-plantilla { display: flex; flex-direction: column; gap: 16px; padding: 22px; border: 1px solid var(--k-borde, #E3E8F0); border-radius: 18px; background: #fff; box-shadow: var(--k-sombra); }
+.alta-plantilla header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: start; }
+.alta-plantilla header > svg { width: 40px; height: 40px; padding: 10px; border-radius: 12px; background: #EEF3FF; color: var(--k-azul, #1F5BFF); box-sizing: border-box; }
+.alta-plantilla h3 { margin: 0 0 4px; font: 700 1.05rem/1.25 var(--k-display); letter-spacing: -0.01em; }
+.alta-plantilla header p { margin: 0; color: var(--k-texto-2, #5A6782); font-size: 0.88rem; line-height: 1.5; }
+.alta-listo { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; background: #ECFDF5; color: #047857; font-size: 0.76rem; font-weight: 700; white-space: nowrap; }
+.alta-recorrido { display: flex; flex-wrap: wrap; gap: 6px; }
+.alta-recorrido span { padding: 5px 10px; border-radius: 8px; background: var(--k-fondo, #F4F6FA); color: var(--k-texto-2, #5A6782); font-size: 0.78rem; font-weight: 600; }
+.alta-instrucciones { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 14px; color: var(--k-texto, #0B1530); font-size: 0.92rem; line-height: 1.5; }
+.alta-instrucciones li::marker { color: var(--k-azul, #1F5BFF); font-weight: 700; }
+.alta-instrucciones small { display: block; margin-top: 4px; color: var(--k-texto-3, #8A96AD); font-size: 0.78rem; }
+.alta-plantilla > .alta-btn { align-self: flex-start; }
+.alta-copiable { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.alta-copiable code {
+  flex: 1; min-width: 0; padding: 9px 12px; border-radius: 10px; background: var(--k-fondo, #F4F6FA); border: 1px solid var(--k-borde-2, #EDF1F6);
+  font: 500 0.78rem/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--k-texto-2, #5A6782); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.alta-resultado { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+
+/* ---------- Registro y pantallas sueltas ---------- */
+.alta-auth {
+  min-height: 100dvh; display: grid; place-items: center; padding: 32px 16px;
+  background: radial-gradient(80% 60% at 50% 0%, rgba(31, 91, 255, 0.10) 0%, rgba(31, 91, 255, 0) 70%), var(--k-fondo, #F4F6FA);
+  font-family: var(--font, Inter, system-ui, sans-serif); color: var(--k-texto, #0B1530);
+}
+.alta-auth-card { width: 100%; max-width: 440px; padding: 36px 32px; border-radius: 22px; background: #fff; border: 1px solid var(--k-borde, #E3E8F0); box-shadow: 0 24px 60px rgba(11, 24, 56, 0.10); }
+.alta-auth-card h1 { margin: 22px 0 8px; font: 700 1.6rem/1.2 var(--k-display); letter-spacing: -0.03em; text-wrap: balance; }
+.alta-auth-marca { display: flex; align-items: center; gap: 10px; font: 700 1.3rem/1 var(--k-display); letter-spacing: -0.02em; }
+.alta-auth-sub { margin: 0 0 24px; color: var(--k-texto-2, #5A6782); line-height: 1.5; font-size: 0.95rem; }
+.alta-auth-pie { margin: 22px 0 0; text-align: center; color: var(--k-texto-2, #5A6782); font-size: 0.9rem; }
+.alta-auth-centro { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.alta-auth-centro .spinner { margin: 24px 0 8px; }
+.alta-auth-listo { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding-top: 12px; }
+.alta-auth-listo svg { color: var(--k-azul, #1F5BFF); }
+.alta-auth-listo p { color: var(--k-texto-2, #5A6782); line-height: 1.5; margin: 0 0 16px; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 860px) {
+  .alta { grid-template-columns: 1fr; background: var(--k-fondo, #F4F6FA); }
+  .alta-lado { position: static; height: auto; flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 16px; gap: 12px; }
+  .alta-lado-cuerpo { display: none; }
+  .alta-marca { font-size: 1.1rem; }
+  .alta-contenido { padding: 28px 16px 56px; }
+  .alta-contenido h1 { font-size: 1.6rem; }
+  .alta-bajada { margin-bottom: 24px; }
+  .alta-fila { grid-template-columns: 1fr; }
+  .alta-acciones { justify-content: stretch; }
+  .alta-acciones .alta-btn { flex: 1; }
+  .alta-plantilla { padding: 18px 16px; }
+  .alta-plantilla header { grid-template-columns: auto minmax(0, 1fr); }
+  .alta-plantilla header .alta-listo { grid-column: 2; justify-self: start; }
+  .alta-auth-card { padding: 28px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alta-progreso span, .alta-btn { transition: none; }
+  .alta-btn:active:not(:disabled) { transform: none; }
+}
+
+/* Enlace de alta en el login */
+.login-alta { margin: 18px 0 0; text-align: center; font-size: 0.88rem; color: var(--k-texto-2, #5A6782); }
+.login-alta a { color: var(--k-azul, #1F5BFF); font-weight: 650; text-decoration: none; }
+.login-alta a:hover { text-decoration: underline; }

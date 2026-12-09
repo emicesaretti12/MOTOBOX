@@ -3,6 +3,9 @@
 // en agente_eventos para verlo en vivo en el CRM. Autenticación: ?k=<token> contra secretos_internos.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
 import { normalizar, eventosDelBody, claveTelefono, leadDesdeEvento, esRespuestaAPublicacion } from './eventos.ts'
 import { crearClienteSendPulse } from './sendpulse.ts'
 import { textoStock } from './stock.ts'
@@ -20,7 +23,7 @@ const stockPorContacto = new Map<string, number>()
 // deno-lint-ignore no-explicit-any
 async function stockActual(db: any): Promise<string | null> {
   if (stockCache && stockCache.vence > Date.now()) return stockCache.texto
-  const { data, error } = await db.from('inventario_motos').select('marca, modelo, color').eq('estado', 'disponible').eq('visible_web', true).order('marca').order('modelo')
+  const { data, error } = await db.from('inventario_motos').select('marca, modelo, color').eq('cuenta_id', MOTOBOX).eq('estado', 'disponible').eq('visible_web', true).order('marca').order('modelo')
   if (error) return stockCache?.texto ?? null
   stockCache = { texto: textoStock(data ?? []), vence: Date.now() + 5 * 60_000 }
   return stockCache.texto
@@ -32,7 +35,7 @@ let equipoCache: { telefono: string; url: string; token: string; vence: number }
 async function equipo(db: any) {
   if (equipoCache && equipoCache.vence > Date.now()) return equipoCache
   const [{ data: cfg }, { data: tok }] = await Promise.all([
-    db.from('crm_config').select('clave, valor').in('clave', ['aviso_dni_telefono', 'aviso_dni_url']),
+    db.from('crm_config').select('clave, valor').eq('cuenta_id', MOTOBOX).in('clave', ['aviso_dni_telefono', 'aviso_dni_url']),
     db.from('secretos_internos').select('valor').eq('clave', 'push_token').maybeSingle(),
   ])
   const v = Object.fromEntries((cfg ?? []).map((f: { clave: string; valor: unknown }) => [f.clave, String(f.valor ?? '')]))
@@ -89,18 +92,18 @@ Deno.serve(async (req) => {
     // Un mensaje que mandó un vendedor desde el CRM ya quedó guardado (autor humano) por enviar-mensaje:
     // SendPulse lo vuelve a avisar como saliente y no hay que duplicarlo.
     if (e.tipo === 'mensaje_saliente' && e.contact_id && e.texto) {
-      const { data: yaEsta } = await db.from('agente_eventos').select('id').eq('contact_id', e.contact_id)
+      const { data: yaEsta } = await db.from('agente_eventos').select('id').eq('cuenta_id', MOTOBOX).eq('contact_id', e.contact_id)
         .eq('autor', 'humano').eq('texto', e.texto).gte('created_at', new Date(Date.now() - 5 * 60000).toISOString()).limit(1)
       if (yaEsta?.length) continue
     }
     let leadId: string | null = null
     if (e.contact_id) {
-      const { data } = await db.from('leads').select('id').eq('sendpulse_contact_id', e.contact_id).order('created_at', { ascending: false }).limit(1)
+      const { data } = await db.from('leads').select('id').eq('cuenta_id', MOTOBOX).eq('sendpulse_contact_id', e.contact_id).order('created_at', { ascending: false }).limit(1)
       leadId = data?.[0]?.id ?? null
     }
     if (!leadId && e.telefono && claveTelefono(e.telefono).length >= 8) {
       const clave = claveTelefono(e.telefono)
-      const { data } = await db.from('leads').select('id, telefono').ilike('telefono', `%${clave.slice(-6)}%`).order('created_at', { ascending: false }).limit(30)
+      const { data } = await db.from('leads').select('id, telefono').eq('cuenta_id', MOTOBOX).ilike('telefono', `%${clave.slice(-6)}%`).order('created_at', { ascending: false }).limit(30)
       leadId = (data ?? []).find((l) => l.telefono && claveTelefono(l.telefono) === clave)?.id ?? null
     }
     if (!leadId && e.contact_id && creados.has(e.contact_id)) leadId = creados.get(e.contact_id) ?? null

@@ -22,6 +22,9 @@
 // (la ventana de 24 h de Meta se cuenta desde el último mensaje del cliente). "baja" no lo actualiza.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+// Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
+const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
 import { registrarResultado } from './resultado.ts'
 import { precalificar, notaPrecalificacion, type Precalificacion } from './precalificacion.ts'
 import { interpretarVisita, esSinInteres } from './agenda.ts'
@@ -100,7 +103,7 @@ type ConfigPrecalif = { activa: boolean; situacionMaxima: number; intentosMax: n
 
 async function leerConfigPrecalif(db: ReturnType<typeof createClient>): Promise<ConfigPrecalif> {
   const apagada = { activa: false, situacionMaxima: 2, intentosMax: 3, dniMaximo: 0, deudaMinima: 0 }
-  const { data, error } = await db.from('crm_config').select('clave, valor')
+  const { data, error } = await db.from('crm_config').select('clave, valor').eq('cuenta_id', MOTOBOX)
     .in('clave', ['precalif_bcra_activa', 'precalif_situacion_maxima', 'precalif_intentos_max', 'precalif_dni_maximo', 'precalif_deuda_minima'])
   if (error || !data) return apagada
   const v = Object.fromEntries(data.map((r: { clave: string; valor: string }) => [r.clave, String(r.valor)]))
@@ -172,14 +175,14 @@ Deno.serve(async (req) => {
     async function buscarLead() {
       const cols = 'id, nombre, notas, dni_intentos, telefono, estado'
       if (contactId) {
-        const { data } = await db.from('leads').select(cols)
+        const { data } = await db.from('leads').select(cols).eq('cuenta_id', MOTOBOX)
           .eq('sendpulse_contact_id', contactId).order('created_at', { ascending: false }).limit(1)
         if (data && data.length) return data[0]
       }
       if (telefono) {
         const clave = claveTelefono(telefono)
         if (clave.length >= 8) {
-          const { data } = await db.from('leads').select(cols)
+          const { data } = await db.from('leads').select(cols).eq('cuenta_id', MOTOBOX)
             .ilike('telefono', `%${clave.slice(-6)}%`).order('created_at', { ascending: false }).limit(50)
           const match = (data ?? []).find((l) => l.telefono && claveTelefono(l.telefono) === clave)
           if (match) return match

@@ -68,6 +68,15 @@ Deno.serve(async (req) => {
       )
     }
 
+    // Solo usuarios de la misma concesionaria: con la sesión del admin, RLS (migración 038) no le muestra perfiles de otra cuenta.
+    const { data: destino } = await supabaseClient.from('profiles').select('id').eq('id', user_id).maybeSingle()
+    if (!destino) {
+      return new Response(
+        JSON.stringify({ error: 'Ese usuario no es de tu concesionaria' }),
+        { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      )
+    }
+
     // Use service role to update password
     const supabaseAdmin = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',

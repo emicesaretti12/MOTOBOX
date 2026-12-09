@@ -13,9 +13,9 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon-64.png'],
       manifest: {
-        name: 'Kyrios · Motobox',
+        name: 'Kyrios',
         short_name: 'Kyrios',
-        description: 'Leads, conversaciones y ventas de MotoBox',
+        description: 'Leads, conversaciones y ventas de tu concesionaria',
         lang: 'es-AR',
         start_url: '/hoy',
         scope: '/',

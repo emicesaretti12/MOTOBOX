@@ -211,7 +211,7 @@ const aTexto = (n) => (n == null ? '' : String(n))
 const aNumero = (t) => { const v = parseFloat(String(t).replace(',', '.')); return Number.isFinite(v) ? v : null }
 
 function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
-  const { profile } = useAuth()
+  const { profile, cuenta } = useAuth()
   const { addToast } = useToast()
   const [c, setC] = useState(() => structuredClone(inicial))
   const [guardando, setGuardando] = useState(false)
@@ -233,7 +233,7 @@ function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
     setGuardando(true)
     const valor = normalizarConfig({ ...c, actualizado_at: new Date().toISOString(), actualizado_por: profile?.full_name ?? null })
     const { error } = await supabase.from('crm_config')
-      .upsert({ clave: CLAVE_CONFIG, valor, descripcion: 'Calculadora: precios de las motos y recargos de cada plan de pago' }, { onConflict: 'clave' })
+      .upsert({ clave: CLAVE_CONFIG, valor, descripcion: 'Calculadora: precios de las motos y recargos de cada plan de pago' }, { onConflict: cuenta ? 'cuenta_id,clave' : 'clave' })
     setGuardando(false)
     if (error) { addToast('No se pudo guardar. ¿Sos administrador?', 'error'); return }
     onGuardada(valor)

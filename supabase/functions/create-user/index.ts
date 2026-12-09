@@ -43,11 +43,11 @@ Deno.serve(async (req) => {
     // Check admin role
     const { data: profile } = await supabaseClient
       .from('profiles')
-      .select('role')
+      .select('role, cuenta_id')
       .eq('id', requestingUser.id)
       .single()
 
-    if (!profile || profile.role !== 'admin') {
+    if (!profile || profile.role !== 'admin' || !profile.cuenta_id) {
       return new Response(
         JSON.stringify({ error: 'Solo los administradores pueden crear usuarios' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -115,8 +115,9 @@ Deno.serve(async (req) => {
       password,
       email_confirm: true,
       user_metadata: { dni, full_name },
-      // app_metadata solo lo puede escribir el servidor: de acá sale el rol (ver migración 006).
-      app_metadata: { role: rol },
+      // app_metadata solo lo puede escribir el servidor: de acá salen el rol y la cuenta (migraciones 006 y 038).
+      // El usuario nuevo queda siempre en la cuenta del admin que lo crea.
+      app_metadata: { role: rol, cuenta_id: profile.cuenta_id },
     })
 
     if (createError) {
@@ -130,7 +131,7 @@ Deno.serve(async (req) => {
     // El perfil se escribe con la clave de servicio: el rol nunca depende de datos que mande el usuario.
     const { error: profileError } = await supabaseAdmin
       .from('profiles')
-      .upsert({ id: newUser.user.id, dni, full_name, role: rol })
+      .upsert({ id: newUser.user.id, dni, full_name, role: rol, cuenta_id: profile.cuenta_id })
     if (profileError) {
       console.error('Error setting profile:', profileError)
       return new Response(

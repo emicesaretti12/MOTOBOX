@@ -11,7 +11,7 @@ import { puedeVerificar } from '../lib/verificacion'
 import { modulosPrincipales, herramientas, saludo, primerNombre } from '../lib/modulos'
 import { asunto, comoPaga } from '../lib/hoy'
 import { nombreVisible } from '../lib/calientes'
-import { NOMBRE_CUENTA } from '../lib/cuenta'
+import { nombreCuenta } from '../lib/cuenta'
 
 const fechaHoy = () => { const t = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }); return t.charAt(0).toUpperCase() + t.slice(1) }
 const COLOR_ORIGEN = { whatsapp: '#12B76A', instagram: '#E1306C', facebook: '#1F5BFF', web: '#22B5FF', presencial: '#12224A', referido: '#6D4CFF', otro: '#A4AFC4' }
@@ -47,14 +47,14 @@ function TooltipLeads({ active, payload }) {
 }
 
 export default function InicioPage() {
-  const { profile, isAdmin } = useAuth()
+  const { profile, cuenta, isAdmin } = useAuth()
   const crm = useCrmConfig()
   const navigate = useNavigate()
   const { datos } = useInicio()
   const cargando = !datos
   const n = datos?.numeros
   const badge = { hoy: n?.total, stock: datos?.stock }
-  const extras = herramientas({ isAdmin, verVerificacion: !!crm?.colaDniActiva && puedeVerificar(profile), verMetricas: !!crm?.disponible })
+  const extras = herramientas({ isAdmin, cuenta, verVerificacion: !!crm?.colaDniActiva && puedeVerificar(profile), verMetricas: !!crm?.disponible })
   const abrirBuscador = () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
 
   const estados = [
@@ -73,7 +73,7 @@ export default function InicioPage() {
         <div>
           <span className="k-hero-fecha">{fechaHoy()}</span>
           <h1>{saludo()}, {primerNombre(profile?.full_name) || 'equipo'}</h1>
-          <p>Este es el resumen de {NOMBRE_CUENTA} para hoy.</p>
+          <p>Este es el resumen de {nombreCuenta(cuenta)} para hoy.</p>
         </div>
         <div className="k-hero-acciones">
           <button className="btn btn-secondary" onClick={abrirBuscador}><Search size={16} /> Buscar <kbd>Ctrl K</kbd></button>
@@ -92,7 +92,7 @@ export default function InicioPage() {
             </div>
           </div>
           <div className="k-botonera">
-            {modulosPrincipales().map((m) => (
+            {modulosPrincipales(cuenta).map((m) => (
               <Link key={m.to} to={m.to} className={`k-tile${m.clave === 'hoy' ? ' principal' : ''}`} title={m.titulo}>
                 {badge[m.clave] > 0 && <span className={`k-tile-badge${m.clave === 'hoy' ? '' : ' neutro'}`}>{badge[m.clave] > 99 ? '99+' : badge[m.clave]}</span>}
                 <span className={`k-tile-icono tono-${m.tono}`}><m.Icono size={26} strokeWidth={1.9} /></span>
