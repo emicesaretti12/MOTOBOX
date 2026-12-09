@@ -1,0 +1,217 @@
+/* =====================================================================
+   ACCESO — iniciar sesión, crear cuenta y contraseña nueva.
+   Sigue Modern Web Guidance (Chrome, dic. 2026): tamaños en rem, alturas mínimas en lugar
+   de fijas, validación con :user-invalid, diálogo nativo con closedby y animaciones de
+   capa superior, y movimiento solo si la persona no pidió reducirlo.
+   ===================================================================== */
+
+.acc {
+  --acc-noche: #060E22;
+  --acc-tinta: #0B1530;
+  --acc-azul: #1F5BFF;
+  --acc-azul-oscuro: #1748D6;
+  --acc-celeste: #2EC4FF;
+  --acc-pizarra: #5A6782;
+  --acc-borde: #D5DCE6;
+  --acc-niebla: #F4F6FA;
+  --acc-error: #C4291C;
+  --acc-error-fondo: #FEF3F2;
+  --acc-curva: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  background: #fff;
+  color: var(--acc-tinta);
+  font-family: 'Inter', system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--acc-azul);
+  color-scheme: light;
+}
+
+/* ---------- Columna del formulario ---------- */
+.acc-col { display: flex; flex-direction: column; min-inline-size: 0; padding: clamp(1.25rem, 3vw, 2.5rem); }
+.acc-marca { display: flex; align-items: center; gap: 0.6rem; font: 700 1.2rem/1 'Sora', 'Inter', sans-serif; letter-spacing: -0.02em; }
+.acc-cuerpo { flex: 1; display: flex; flex-direction: column; justify-content: center; inline-size: 100%; max-inline-size: 25rem; margin-inline: auto; padding-block: 2.5rem; }
+.acc-pie { margin: 0; font-size: 0.8rem; color: var(--acc-pizarra); }
+
+.acc-titulo {
+  margin: 0; font: 650 clamp(1.75rem, 1.3rem + 1.4vw, 2.25rem)/1.15 'Sora', 'Inter', sans-serif;
+  letter-spacing: -0.03em; text-wrap: balance;
+}
+.acc-bajada { margin: 0.5rem 0 2rem; color: var(--acc-pizarra); font-size: 1rem; text-wrap: pretty; }
+.acc-texto { margin: 0; color: var(--acc-pizarra); text-wrap: pretty; }
+.acc-otra { margin: 1.75rem 0 0; color: var(--acc-pizarra); font-size: 0.94rem; }
+.acc-otra a, .acc-link { color: var(--acc-azul); font-weight: 600; text-decoration: none; }
+.acc-otra a:hover, .acc-link:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.acc-link { border: 0; background: none; padding: 0; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+
+/* ---------- Campos ---------- */
+.acc-form { display: flex; flex-direction: column; gap: 1.25rem; }
+.acc-campo { display: flex; flex-direction: column; gap: 0.4rem; }
+.acc-campo label { font-size: 0.9rem; font-weight: 600; }
+.acc-etiqueta-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.acc-pista { margin: -0.15rem 0 0.1rem; font-size: 0.82rem; color: var(--acc-pizarra); }
+
+.acc-campo input {
+  inline-size: 100%; min-block-size: 3rem; padding: 0.7rem 0.95rem;
+  border: 1px solid var(--acc-borde); border-radius: 0.75rem; background: #fff;
+  color: var(--acc-tinta); font: 500 1rem/1.4 'Inter', system-ui, sans-serif; /* 1rem: el celular no hace zoom al tocar */
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.acc-campo input:hover { border-color: #B9C3D3; }
+.acc-campo input:focus-visible { outline: 2px solid transparent; border-color: var(--acc-azul); box-shadow: 0 0 0 0.25rem rgb(31 91 255 / 0.16); }
+
+/* Autocompletado: se respeta el color del navegador y se suma un anillo (no solo color) sin mover nada. */
+.acc-campo input:is(:autofill, :-webkit-autofill) { box-shadow: inset 0 0 0 1px var(--acc-azul); border-color: var(--acc-azul); }
+
+/* Error recién cuando la persona terminó el campo o intentó entrar. */
+.acc-error-campo { display: none; align-items: flex-start; gap: 0.4rem; margin: 0.1rem 0 0; color: var(--acc-error); font-size: 0.85rem; font-weight: 500; }
+.acc-error-campo svg { flex: none; margin-top: 0.15rem; color: var(--acc-error); }
+.acc-campo input:is(:user-invalid, .acc-invalido) { border-color: var(--acc-error); background-color: var(--acc-error-fondo); }
+.acc-campo input:is(:user-invalid, .acc-invalido):focus-visible { box-shadow: 0 0 0 0.25rem rgb(196 41 28 / 0.14); }
+.acc-campo:has(input:user-invalid) .acc-error-campo,
+.acc-campo:has(input.acc-invalido) .acc-error-campo { display: flex; }
+.acc-campo:has(input:user-invalid) .acc-pista { color: var(--acc-error); }
+.acc-campo:has(input:user-valid) .acc-pista-requisito { color: #127A3F; }
+
+/* Contraseña con botón para verla */
+.acc-clave { position: relative; }
+.acc-clave input { padding-inline-end: 3.25rem; }
+.acc-ver {
+  position: absolute; inset-block: 0.3rem; inset-inline-end: 0.3rem; inline-size: 2.6rem;
+  display: grid; place-items: center; border: 0; border-radius: 0.55rem; background: transparent; color: var(--acc-pizarra); cursor: pointer;
+}
+.acc-ver:hover { background: var(--acc-niebla); color: var(--acc-tinta); }
+.acc-ver:focus-visible { outline: 2px solid var(--acc-azul); outline-offset: -2px; }
+
+/* ---------- Botón principal ---------- */
+.acc-boton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.6rem;
+  inline-size: 100%; min-block-size: 3rem; padding: 0.7rem 1.25rem; margin-top: 0.25rem;
+  border: 0; border-radius: 0.75rem; background: var(--acc-azul); color: #fff;
+  font: 600 1rem/1.3 'Inter', system-ui, sans-serif; cursor: pointer;
+  transition: background-color 150ms ease;
+}
+a.acc-boton { text-decoration: none; }
+.acc-boton:hover:not(:disabled) { background: var(--acc-azul-oscuro); }
+.acc-boton:focus-visible { outline: 2px solid var(--acc-azul); outline-offset: 3px; }
+.acc-boton:disabled { cursor: progress; background: #5B85FF; }
+.acc-girando { inline-size: 1.05rem; block-size: 1.05rem; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.35); border-top-color: #fff; }
+
+/* Mensaje del servidor (usuario o contraseña que no coinciden, sin conexión...) */
+.acc-alerta {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; margin: 0;
+  padding: 0.8rem 1rem; border-radius: 0.75rem; border: 1px solid #F6C5BF; background: var(--acc-error-fondo);
+  color: #8F1F15; font-size: 0.9rem; font-weight: 500;
+}
+.acc-alerta .acc-link { color: #8F1F15; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* ---------- Diálogo: restablecer contraseña ---------- */
+.acc-dialogo {
+  inline-size: min(28rem, calc(100% - 2rem)); margin: auto; padding: 0; border: 0; border-radius: 1.25rem;
+  background: #fff; color: var(--acc-tinta); font-family: 'Inter', system-ui, sans-serif; line-height: 1.5;
+  box-shadow: 0 1.5rem 4rem rgb(6 14 34 / 0.28);
+}
+.acc-dialogo::backdrop { background: rgb(6 14 34 / 0.5); }
+.acc-dialogo-cuerpo { position: relative; display: flex; flex-direction: column; gap: 1rem; padding: 1.75rem 1.5rem 1.5rem; }
+.acc-dialogo h2 { margin: 0; padding-inline-end: 2.5rem; font: 650 1.3rem/1.25 'Sora', 'Inter', sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
+.acc-dialogo-acciones { display: flex; justify-content: flex-end; }
+.acc-dialogo-acciones .acc-boton { inline-size: auto; }
+.acc-nota { margin: 0; padding-top: 1rem; border-top: 1px solid #E8EDF3; color: var(--acc-pizarra); font-size: 0.88rem; }
+.acc-cerrar {
+  position: absolute; inset-block-start: 0.9rem; inset-inline-end: 0.9rem; inline-size: 2.5rem; block-size: 2.5rem;
+  display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--acc-pizarra); cursor: pointer;
+}
+.acc-cerrar:hover { background: var(--acc-niebla); color: var(--acc-tinta); }
+.acc-cerrar:focus-visible { outline: 2px solid var(--acc-azul); outline-offset: 2px; }
+/* La página de atrás no se mueve mientras el diálogo está abierto. */
+html:has(.acc-dialogo[open]) { overflow: hidden; }
+
+/* ---------- Vitrina (columna derecha) ---------- */
+.acc-vitrina {
+  position: relative; overflow: hidden; margin: 0.75rem; border-radius: 1.75rem;
+  display: flex; flex-direction: column; justify-content: center; gap: clamp(2rem, 5vh, 3.25rem);
+  padding: clamp(2rem, 4vw, 4rem);
+  background:
+    radial-gradient(70% 55% at 85% 12%, rgb(46 196 255 / 0.22) 0%, transparent 70%),
+    radial-gradient(60% 50% at 10% 95%, rgb(31 91 255 / 0.28) 0%, transparent 70%),
+    var(--acc-noche);
+  color: #fff;
+}
+.acc-vitrina-texto { max-inline-size: 32rem; }
+.acc-vitrina h2 { margin: 0; font: 600 clamp(1.4rem, 1rem + 1.2vw, 2rem)/1.2 'Sora', 'Inter', sans-serif; letter-spacing: -0.025em; text-wrap: balance; }
+.acc-beneficios { list-style: none; margin: 1.5rem 0 0; padding: 0; display: grid; gap: 0.7rem; color: rgb(255 255 255 / 0.78); font-size: 0.98rem; }
+.acc-beneficios li { display: flex; gap: 0.7rem; align-items: baseline; }
+.acc-beneficios li::before {
+  content: ""; flex: none; inline-size: 1rem; block-size: 1rem; translate: 0 0.15rem; border-radius: 50%;
+  background: rgb(46 196 255 / 0.18) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 8.2l2.2 2.2 4.8-4.8' fill='none' stroke='%232EC4FF' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% no-repeat;
+}
+
+/* Notebooks de pantalla baja (1280×720, 1024×640): la escena y el titular alcanzan. */
+@media (min-width: 961px) and (max-height: 760px) {
+  .acc-vitrina { padding-block: 1.75rem; gap: 1.5rem; }
+  .acc-beneficios { display: none; }
+}
+
+/* La escena: un mensaje de WhatsApp que se convierte en un lead del CRM. */
+.acc-escena { display: grid; gap: 0.9rem; max-inline-size: 26rem; }
+.acc-chat { justify-self: start; max-inline-size: 19rem; }
+.acc-chat-cabeza { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.4rem; color: rgb(255 255 255 / 0.6); font-size: 0.78rem; font-weight: 600; }
+.acc-chat-cabeza time { margin-inline-start: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+.acc-burbuja { margin: 0; padding: 0.75rem 0.95rem; border-radius: 0.3rem 1rem 1rem 1rem; background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.12); font-size: 0.95rem; line-height: 1.4; }
+
+.acc-lead {
+  justify-self: end; inline-size: min(22rem, 100%); padding: 1.1rem; border-radius: 1.1rem;
+  background: #fff; color: var(--acc-tinta); box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 0.35);
+}
+.acc-lead-cabeza { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.7rem; align-items: center; }
+.acc-lead-cabeza b { display: block; font-size: 0.98rem; font-weight: 650; }
+.acc-lead-cabeza small { display: block; color: var(--acc-pizarra); font-size: 0.78rem; }
+.acc-avatar { inline-size: 2.4rem; block-size: 2.4rem; display: grid; place-items: center; border-radius: 50%; background: #E8EEFF; color: var(--acc-azul); font-weight: 700; font-size: 0.85rem; }
+.acc-etiqueta { padding: 0.2rem 0.6rem; border-radius: 999px; background: #E7F8EE; color: #127A3F; font-size: 0.75rem; font-weight: 700; }
+.acc-datos { margin: 1rem 0 0; display: grid; gap: 0.5rem; }
+.acc-datos div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.75rem; font-size: 0.88rem; }
+.acc-datos dt { color: var(--acc-pizarra); }
+.acc-datos dd { margin: 0; font-weight: 600; }
+.acc-interes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.4rem 0.75rem; align-items: baseline; margin-top: 1rem; padding-top: 0.9rem; border-top: 1px solid #EEF1F6; font-size: 0.82rem; color: var(--acc-pizarra); }
+.acc-interes b { color: var(--acc-tinta); font: 700 1rem 'Sora', 'Inter', sans-serif; font-variant-numeric: tabular-nums; }
+.acc-interes i { grid-column: 1 / -1; block-size: 0.4rem; border-radius: 999px; background: #EEF1F6; overflow: hidden; }
+.acc-interes i span { display: block; block-size: 100%; inline-size: calc(var(--v) * 100%); border-radius: inherit; background: linear-gradient(90deg, var(--acc-azul), var(--acc-celeste)); transform-origin: left; }
+
+/* ---------- Movimiento: un solo momento al cargar y el diálogo al abrir ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .acc-chat { animation: acc-aparece 520ms var(--acc-curva) 250ms backwards; }
+  .acc-lead { animation: acc-aparece 620ms var(--acc-curva) 900ms backwards; }
+  .acc-interes i span { animation: acc-llena 900ms var(--acc-curva) 1450ms backwards; }
+  .acc-girando { animation: acc-gira 700ms linear infinite; }
+
+  .acc-dialogo, .acc-dialogo::backdrop {
+    transition: opacity 200ms ease-out, translate 260ms var(--acc-curva), display 260ms, overlay 260ms;
+    transition-behavior: allow-discrete;
+  }
+  .acc-dialogo { opacity: 0; translate: 0 0.75rem; }
+  .acc-dialogo[open] { opacity: 1; translate: 0 0; }
+  .acc-dialogo::backdrop { opacity: 0; }
+  .acc-dialogo[open]::backdrop { opacity: 1; }
+  @starting-style {
+    .acc-dialogo[open] { opacity: 0; translate: 0 0.75rem; }
+    .acc-dialogo[open]::backdrop { opacity: 0; }
+  }
+}
+@keyframes acc-aparece { from { opacity: 0; translate: 0 0.75rem; scale: 0.98; } }
+@keyframes acc-llena { from { scale: 0 1; } }
+@keyframes acc-gira { to { rotate: 1turn; } }
+
+/* ---------- Tablet y celular: solo el formulario, arriba ---------- */
+@media (max-width: 960px) {
+  .acc { grid-template-columns: minmax(0, 1fr); }
+  .acc-vitrina { display: none; }
+}
+@media (max-width: 560px) {
+  .acc-cuerpo { justify-content: flex-start; padding-block: 2rem 1.5rem; }
+  .acc-bajada { margin-bottom: 1.5rem; }
+  /* En el celular el diálogo sale desde abajo, cerca del pulgar. */
+  .acc-dialogo { margin: auto auto 0; inline-size: 100%; max-inline-size: 100%; border-radius: 1.25rem 1.25rem 0 0; }
+  .acc-dialogo-cuerpo { padding-block-end: max(1.5rem, env(safe-area-inset-bottom)); }
+}

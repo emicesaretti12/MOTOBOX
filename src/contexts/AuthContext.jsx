@@ -53,6 +53,11 @@ export function AuthProvider({ children }) {
     }
   }
 
+  // Pestaña del navegador con el nombre de la concesionaria.
+  useEffect(() => {
+    document.title = cuenta?.nombre ? `${cuenta.nombre} | Kyrios` : 'Kyrios'
+  }, [cuenta?.nombre])
+
   async function recargarPerfil() {
     const { data: { session } } = await supabase.auth.getSession()
     if (session?.user) await fetchProfile(session.user.id)
@@ -67,6 +72,19 @@ export function AuthProvider({ children }) {
     })
     if (error) throw error
     return data
+  }
+
+  // Recuperar contraseña (solo quien entra con email: los DNI no reciben correo).
+  async function pedirRestablecer(email) {
+    const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim().toLowerCase(), {
+      redirectTo: `${window.location.origin}/restablecer`,
+    })
+    if (error) throw error
+  }
+
+  async function cambiarClave(password) {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw error
   }
 
   async function registrarse({ nombre, email, password }) {
@@ -94,6 +112,8 @@ export function AuthProvider({ children }) {
     loading,
     loginWithDNI,
     registrarse,
+    pedirRestablecer,
+    cambiarClave,
     recargarPerfil,
     logout,
     isAdmin: profile?.role === 'admin',

@@ -120,3 +120,8 @@
   .stat-card-label { font-size: 0.74rem; }
   .stat-card-icon { width: 28px; height: 28px; border-radius: 8px; }
 }
+
+/* ---------- Detalles del navegador (Modern Web Guidance, Chrome) ---------- */
+:root { accent-color: var(--k-azul); color-scheme: light; }
+::selection { background: rgb(31 91 255 / 0.18); color: inherit; }
+h1, h2, h3 { text-wrap: balance; }

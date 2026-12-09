@@ -28,6 +28,7 @@ import AppMovil from './movil/AppMovil'
 import RegistroPage from './pages/RegistroPage'
 import AltaPage from './pages/AltaPage'
 import ConectarMetaPage from './pages/ConectarMetaPage'
+import RestablecerPage from './pages/RestablecerPage'
 import { necesitaAlta } from './lib/cuenta'
 
 function Cargando() {
@@ -89,6 +90,8 @@ const rutasDeAlta = [
   <Route key="registro" path="/registro" element={<PublicRoute><RegistroPage /></PublicRoute>} />,
   <Route key="bienvenida" path="/bienvenida" element={<SesionRoute><AltaPage /></SesionRoute>} />,
   <Route key="meta" path="/conectar/meta" element={<SesionRoute><ConectarMetaPage /></SesionRoute>} />,
+  // Sin guarda: la página misma avisa si el enlace del email venció.
+  <Route key="restablecer" path="/restablecer" element={<RestablecerPage />} />,
 ]
 
 function AppRoutes() {
