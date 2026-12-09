@@ -23,7 +23,7 @@ const stockPorContacto = new Map<string, number>()
 // deno-lint-ignore no-explicit-any
 async function stockActual(db: any): Promise<string | null> {
   if (stockCache && stockCache.vence > Date.now()) return stockCache.texto
-  const { data, error } = await db.from('inventario_motos').select('marca, modelo, color').eq('cuenta_id', MOTOBOX).eq('estado', 'disponible').eq('visible_web', true).order('marca').order('modelo')
+  const { data, error } = await db.from('inventario_motos').select('marca, modelo, color, categoria, cilindrada').eq('cuenta_id', MOTOBOX).eq('estado', 'disponible').eq('visible_web', true).order('marca').order('modelo')
   if (error) return stockCache?.texto ?? null
   stockCache = { texto: textoStock(data ?? []), vence: Date.now() + 5 * 60_000 }
   return stockCache.texto
