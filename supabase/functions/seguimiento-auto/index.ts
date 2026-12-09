@@ -19,11 +19,11 @@ import {
 
 const env = (n: string) => (Deno.env.get(n) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), {
+  auth: { persistSession: false, autoRefreshToken: false },
+})
 
 // Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
 const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
-  auth: { persistSession: false, autoRefreshToken: false },
-})
 const sendpulse = env('SENDPULSE_API_URL') && env('SENDPULSE_CLIENT_ID') && env('SENDPULSE_CLIENT_SECRET')
   ? crearClienteSendPulse({ apiUrl: env('SENDPULSE_API_URL'), clientId: env('SENDPULSE_CLIENT_ID'), clientSecret: env('SENDPULSE_CLIENT_SECRET') })
   : null
