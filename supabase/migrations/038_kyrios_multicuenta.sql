@@ -1023,6 +1023,20 @@ BEGIN
    ORDER BY k.dia DESC, k.origen;
 END $$;
 
+-- ---------- 10b. Cron: los trabajos de Motobox leen la configuración de Motobox ----------
+-- resumen-vendedor y seguimiento-auto buscan la URL y el interruptor en crm_config por clave. Con más de una
+-- cuenta, la subconsulta de la URL devolvería varias filas y el trabajo fallaría. (En los tests no hay pg_cron.)
+DO $$
+DECLARE j RECORD;
+BEGIN
+  IF to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') IS NULL THEN RETURN; END IF;
+  FOR j IN SELECT jobid, command FROM cron.job WHERE jobname IN ('resumen-vendedor', 'seguimiento-auto') LOOP
+    PERFORM cron.alter_job(j.jobid, command := regexp_replace(j.command,
+      '(clave\s*=\s*''(aviso_dni_url|resumen_diario_activo|seguimiento_url|seguimiento_activo)'')',
+      '\1 and cuenta_id = public.cuenta_legado()', 'gi'));
+  END LOOP;
+END $$;
+
 -- ---------- 11. Permisos de ejecución ----------
 -- Supabase da EXECUTE a anon y authenticated en toda función nueva: se cierran las que no son para el navegador.
 REVOKE EXECUTE ON FUNCTION public.crm_flag(text, uuid), public.crm_numero(text, numeric, uuid),

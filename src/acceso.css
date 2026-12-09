@@ -105,29 +105,6 @@ a.acc-boton { text-decoration: none; }
   padding: 0.8rem 1rem; border-radius: 0.75rem; border: 1px solid #F6C5BF; background: var(--acc-error-fondo);
   color: #8F1F15; font-size: 0.9rem; font-weight: 500;
 }
-.acc-alerta .acc-link { color: #8F1F15; text-decoration: underline; text-underline-offset: 0.2em; }
-
-/* ---------- Diálogo: restablecer contraseña ---------- */
-.acc-dialogo {
-  inline-size: min(28rem, calc(100% - 2rem)); margin: auto; padding: 0; border: 0; border-radius: 1.25rem;
-  background: #fff; color: var(--acc-tinta); font-family: 'Inter', system-ui, sans-serif; line-height: 1.5;
-  box-shadow: 0 1.5rem 4rem rgb(6 14 34 / 0.28);
-}
-.acc-dialogo::backdrop { background: rgb(6 14 34 / 0.5); }
-.acc-dialogo-cuerpo { position: relative; display: flex; flex-direction: column; gap: 1rem; padding: 1.75rem 1.5rem 1.5rem; }
-.acc-dialogo h2 { margin: 0; padding-inline-end: 2.5rem; font: 650 1.3rem/1.25 'Sora', 'Inter', sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
-.acc-dialogo-acciones { display: flex; justify-content: flex-end; }
-.acc-dialogo-acciones .acc-boton { inline-size: auto; }
-.acc-nota { margin: 0; padding-top: 1rem; border-top: 1px solid #E8EDF3; color: var(--acc-pizarra); font-size: 0.88rem; }
-.acc-cerrar {
-  position: absolute; inset-block-start: 0.9rem; inset-inline-end: 0.9rem; inline-size: 2.5rem; block-size: 2.5rem;
-  display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--acc-pizarra); cursor: pointer;
-}
-.acc-cerrar:hover { background: var(--acc-niebla); color: var(--acc-tinta); }
-.acc-cerrar:focus-visible { outline: 2px solid var(--acc-azul); outline-offset: 2px; }
-/* La página de atrás no se mueve mientras el diálogo está abierto. */
-html:has(.acc-dialogo[open]) { overflow: hidden; }
-
 /* ---------- Vitrina (columna derecha) ---------- */
 .acc-vitrina {
   position: relative; overflow: hidden; margin: 0.75rem; border-radius: 1.75rem;
@@ -179,25 +156,12 @@ html:has(.acc-dialogo[open]) { overflow: hidden; }
 .acc-interes i { grid-column: 1 / -1; block-size: 0.4rem; border-radius: 999px; background: #EEF1F6; overflow: hidden; }
 .acc-interes i span { display: block; block-size: 100%; inline-size: calc(var(--v) * 100%); border-radius: inherit; background: linear-gradient(90deg, var(--acc-azul), var(--acc-celeste)); transform-origin: left; }
 
-/* ---------- Movimiento: un solo momento al cargar y el diálogo al abrir ---------- */
+/* ---------- Movimiento: un solo momento al cargar ---------- */
 @media (prefers-reduced-motion: no-preference) {
   .acc-chat { animation: acc-aparece 520ms var(--acc-curva) 250ms backwards; }
   .acc-lead { animation: acc-aparece 620ms var(--acc-curva) 900ms backwards; }
   .acc-interes i span { animation: acc-llena 900ms var(--acc-curva) 1450ms backwards; }
   .acc-girando { animation: acc-gira 700ms linear infinite; }
-
-  .acc-dialogo, .acc-dialogo::backdrop {
-    transition: opacity 200ms ease-out, translate 260ms var(--acc-curva), display 260ms, overlay 260ms;
-    transition-behavior: allow-discrete;
-  }
-  .acc-dialogo { opacity: 0; translate: 0 0.75rem; }
-  .acc-dialogo[open] { opacity: 1; translate: 0 0; }
-  .acc-dialogo::backdrop { opacity: 0; }
-  .acc-dialogo[open]::backdrop { opacity: 1; }
-  @starting-style {
-    .acc-dialogo[open] { opacity: 0; translate: 0 0.75rem; }
-    .acc-dialogo[open]::backdrop { opacity: 0; }
-  }
 }
 @keyframes acc-aparece { from { opacity: 0; translate: 0 0.75rem; scale: 0.98; } }
 @keyframes acc-llena { from { scale: 0 1; } }
@@ -211,7 +175,4 @@ html:has(.acc-dialogo[open]) { overflow: hidden; }
 @media (max-width: 560px) {
   .acc-cuerpo { justify-content: flex-start; padding-block: 2rem 1.5rem; }
   .acc-bajada { margin-bottom: 1.5rem; }
-  /* En el celular el diálogo sale desde abajo, cerca del pulgar. */
-  .acc-dialogo { margin: auto auto 0; inline-size: 100%; max-inline-size: 100%; border-radius: 1.25rem 1.25rem 0 0; }
-  .acc-dialogo-cuerpo { padding-block-end: max(1.5rem, env(safe-area-inset-bottom)); }
 }

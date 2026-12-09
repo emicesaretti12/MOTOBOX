@@ -4,6 +4,16 @@
 
 DELETE FROM public.cuentas WHERE id <> '4d6f746f-626f-4000-8000-000000000001';
 
+-- Los trabajos de cron vuelven a leer crm_config sin cuenta (antes de que desaparezcan cuenta_legado y cuenta_id).
+DO $$
+DECLARE j RECORD;
+BEGIN
+  IF to_regprocedure('cron.alter_job(bigint,text,text,text,text,boolean)') IS NULL THEN RETURN; END IF;
+  FOR j IN SELECT jobid, command FROM cron.job WHERE jobname IN ('resumen-vendedor', 'seguimiento-auto') LOOP
+    PERFORM cron.alter_job(j.jobid, command := replace(j.command, ' and cuenta_id = public.cuenta_legado()', ''));
+  END LOOP;
+END $$;
+
 DROP FUNCTION IF EXISTS public.crear_cuenta(text, text, text, text, text);
 DROP FUNCTION IF EXISTS public.kyrios_clave_entrada();
 DROP FUNCTION IF EXISTS public.kyrios_terminar_alta();

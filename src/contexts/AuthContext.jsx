@@ -74,19 +74,6 @@ export function AuthProvider({ children }) {
     return data
   }
 
-  // Recuperar contraseña (solo quien entra con email: los DNI no reciben correo).
-  async function pedirRestablecer(email) {
-    const { error } = await supabase.auth.resetPasswordForEmail(String(email).trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/restablecer`,
-    })
-    if (error) throw error
-  }
-
-  async function cambiarClave(password) {
-    const { error } = await supabase.auth.updateUser({ password })
-    if (error) throw error
-  }
-
   async function registrarse({ nombre, email, password }) {
     const { data, error } = await supabase.auth.signUp({
       email: String(email).trim().toLowerCase(),
@@ -112,8 +99,6 @@ export function AuthProvider({ children }) {
     loading,
     loginWithDNI,
     registrarse,
-    pedirRestablecer,
-    cambiarClave,
     recargarPerfil,
     logout,
     isAdmin: profile?.role === 'admin',
