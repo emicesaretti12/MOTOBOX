@@ -53,7 +53,9 @@ const atributo = (tag, nombre) => {
   return m ? desescapar(m[1]) : null
 }
 // Texto de un <si> o <is>: junta todos los <t> (los textos con formato vienen partidos en varios).
-const textoDe = (xml) => desescapar([...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(''))
+// Excel guarda algunos caracteres como _x000D_ (salto de línea); se convierten y se recortan los espacios de los bordes.
+const caracteresExcel = (t) => t.replace(/_x([0-9a-f]{4})_/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/[\r\n]+/g, ' ').trim()
+const textoDe = (xml) => caracteresExcel(desescapar([...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join('')))
 
 function columnaANumero(ref) {
   const letras = ref.match(/^[A-Z]+/)?.[0] ?? 'A'

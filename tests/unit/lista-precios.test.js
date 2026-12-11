@@ -80,6 +80,11 @@ describe('lista de precios', () => {
     expect(compararListas(config.motos, items)[0].estado).toBe('igual')
   })
 
+  it('limpia los saltos de línea que Excel guarda como _x000D_', async () => {
+    const hojas = await leerXlsx(crearXlsx([{ nombre: 'H', filas: [['Modelo', 'Precio'], ['Honda NAVI_x000D_', 3533400]] }]))
+    expect(hojas[0].filas[1][0]).toBe('Honda NAVI')
+  })
+
   it('lee CSV con punto y coma', () => {
     const [h] = leerCsv('Modelo;Precio\n"Gilera Smash; 110";"1.200.000"\n')
     expect(h.filas[1]).toEqual(['Gilera Smash; 110', '1.200.000'])
