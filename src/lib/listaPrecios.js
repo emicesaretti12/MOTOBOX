@@ -84,20 +84,29 @@ export function detectarColumnas(filas) {
     if (puntos > mejor.puntos) mejor = { fila: r, puntos }
   }
   const columnas = { codigo: null, marca: null, modelo: null, cc: null, contado: null, tarjeta: null, costo: null }
-  if (mejor.puntos < 2) return { fila_encabezado: -1, columnas }
+  if (mejor.puntos < 2) return { fila_encabezado: -1, columnas, dudas: [] }
   const enc = (filas[mejor.fila] ?? []).map(plano)
   const usadas = new Set()
+  const dudas = []
+  const esPrecio = (campo) => ['contado', 'tarjeta', 'costo', 'precio'].includes(campo)
   const buscar = (campo) => {
     for (const re of CAMPOS[campo]) {
-      const i = enc.findIndex((c, j) => c && !usadas.has(j) && re.test(c) && (!['contado', 'tarjeta', 'costo', 'precio'].includes(campo) || !NO_ES_PRECIO.test(c)))
-      if (i >= 0) { usadas.add(i); return i }
+      const candidatas = enc.map((c, j) => j).filter((j) => enc[j] && !usadas.has(j) && re.test(enc[j]) && (!esPrecio(campo) || !NO_ES_PRECIO.test(enc[j])))
+      if (!candidatas.length) continue
+      // Si hay varias (por ejemplo "$ Contado" del sistema y "contado" de la planilla), gana la que se llama exactamente así
+      // y se avisa para que la persona confirme cuál es.
+      const exacta = candidatas.find((j) => enc[j] === campo)
+      const i = exacta ?? candidatas[0]
+      if (esPrecio(campo) && candidatas.length > 1) dudas.push(campo)
+      usadas.add(i)
+      return i
     }
     return null
   }
   for (const campo of ['codigo', 'marca', 'modelo', 'cc', 'contado', 'tarjeta', 'costo']) columnas[campo] = buscar(campo)
   // Si no hay una columna que diga "contado", la primera que diga "precio" se toma como contado.
   if (columnas.contado == null && columnas.tarjeta == null) columnas.contado = buscar('precio')
-  return { fila_encabezado: mejor.fila, columnas }
+  return { fila_encabezado: mejor.fila, columnas, dudas }
 }
 
 // Lee las motos de la hoja con las columnas elegidas.
