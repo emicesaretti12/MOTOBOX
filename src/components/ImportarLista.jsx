@@ -55,7 +55,20 @@ export default function ImportarLista({ motos, onAplicar, onCerrar }) {
   const filas = hojas?.[hoja]?.filas ?? []
   const encabezados = lectura?.fila_encabezado >= 0 ? (filas[lectura.fila_encabezado] ?? []) : []
   const anchoMax = Math.max(0, ...filas.slice(0, 30).map((f) => f?.length ?? 0))
-  const opcionesColumna = Array.from({ length: anchoMax }, (_, i) => ({ i, nombre: String(encabezados[i] ?? '').trim() || `Columna ${i + 1}` }))
+  // Cada columna con un ejemplo del primer valor, para elegir bien cuál es el precio.
+  const ejemplo = (i) => {
+    for (let r = (lectura?.fila_encabezado ?? -1) + 1; r < Math.min(filas.length, (lectura?.fila_encabezado ?? 0) + 30); r++) {
+      const v = filas[r]?.[i]
+      if (v != null && v !== '' && v !== false) return typeof v === 'number' ? v.toLocaleString('es-AR') : String(v).slice(0, 24)
+    }
+    return ''
+  }
+  const opcionesColumna = Array.from({ length: anchoMax }, (_, i) => {
+    const nombre = String(encabezados[i] ?? '').trim() || `Columna ${i + 1}`
+    const ej = ejemplo(i)
+    return { i, nombre: ej ? `${nombre} (ej: ${ej})` : nombre }
+  })
+  const hayDudas = (lectura?.dudas ?? []).length > 0
   const usaCosto = lectura?.columnas?.costo != null && lectura?.columnas?.contado == null
 
   const nuevos = useMemo(() => (lectura && lectura.columnas.modelo != null
@@ -119,7 +132,10 @@ export default function ImportarLista({ motos, onAplicar, onCerrar }) {
               <button className="calc-link" onClick={() => { setHojas(null); setArchivo(null) }}>Elegir otro</button>
             </div>
 
-            <details className="imp-columnas" open={!nuevos.length}>
+            {hayDudas && (
+              <div className="calc-aviso">Esta planilla tiene más de una columna de precio de contado. Revisá abajo en "Columnas que se usan" que el <b>Precio contado</b> y el <b>Precio tarjeta</b> sean los del calculador y no los del sistema.</div>
+            )}
+            <details className="imp-columnas" open={!nuevos.length || hayDudas}>
               <summary>Columnas que se usan {nuevos.length ? `· ${nuevos.length} motos con precio` : '· revisalas'}</summary>
               <div className="imp-grilla">
                 {CAMPOS.map((campo) => (

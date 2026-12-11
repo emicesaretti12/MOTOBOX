@@ -184,7 +184,9 @@ export default function Calculadora({ movil = false }) {
   const hayPlanes = planesCargados(config)
   const marcas = [...new Set(config.motos.map((m) => m.marca || m.modelo.split(' ')[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b))
   const modelosMarca = config.motos.filter((m) => (m.marca || m.modelo.split(' ')[0]) === marca).sort((a, b) => a.modelo.localeCompare(b.modelo))
-  const motoElegida = !aMano && config.motos.some((m) => m.modelo === moto)
+  const motoLista = !aMano ? config.motos.find((m) => m.modelo === moto) : null
+  // Si la moto de la lista no tiene precio cargado, se escribe a mano (como "Otro modelo").
+  const motoElegida = !!motoLista?.precio
   const opcionesForma = !cot ? [] : forma === 'credito' ? cot.credito.opciones : (cot.tarjetas.find((t) => t.id === forma)?.opciones ?? [])
   const opcionElegida = opcionesForma.find((o) => o.clave === plan) ?? null
   const otrosMonto = totalOtros(config)
@@ -241,11 +243,14 @@ export default function Calculadora({ movil = false }) {
                       elegirMoto(e.target.value)
                     }}>
                     <option value="">{marca ? 'Elegí el modelo' : 'Primero la marca'}</option>
-                    {modelosMarca.map((m) => <option key={`${m.codigo ?? ''}-${m.modelo}`} value={m.modelo}>{sinMarca(m.modelo, marca)}{m.cc ? ` (${m.cc} cc)` : ''}</option>)}
+                    {modelosMarca.map((m) => <option key={`${m.codigo ?? ''}-${m.modelo}`} value={m.modelo}>{sinMarca(m.modelo, marca)}{m.cc ? ` (${m.cc} cc)` : ''}{m.precio ? '' : ' — sin precio'}</option>)}
                     <option value="__mano">Otro modelo (precio a mano)</option>
                   </select>
                 </label>
               </div>
+            )}
+            {motoLista && !motoLista.precio && (
+              <div className="calc-aviso">Esta moto no tiene precio cargado. Escribilo abajo o actualizá la lista desde el Excel.</div>
             )}
             {(aMano || !marcas.length) && (
               <label className="calc-campo">
@@ -259,7 +264,7 @@ export default function Calculadora({ movil = false }) {
                 <div><span>Precio tarjeta / financiado</span><strong>{cot ? pesos(cot.tarjeta.moto) : '—'}</strong></div>
                 {isAdmin && <button type="button" className="calc-link chico" onClick={() => setEditarPrecio(true)}>Cambiar precio</button>}
               </div>
-            ) : (aMano || editarPrecio || !marcas.length) && (
+            ) : (aMano || editarPrecio || !marcas.length || motoLista) && (
               <div className="calc-dos">
                 <label className="calc-campo">
                   <span>Precio contado</span>

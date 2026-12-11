@@ -34,9 +34,22 @@ describe('lista de precios', () => {
     const d = detectarColumnas([[null], ['Lista de precios diciembre'], ...SISTEMA])
     expect(d.fila_encabezado).toBe(2)
     expect(d.columnas).toMatchObject({ codigo: 0, modelo: 3, marca: 5, cc: 6, contado: 11, costo: 8 })
+    expect(d.dudas).toEqual([])
     const items = leerLista([[null], ['Lista'], ...SISTEMA], d)
     expect(items.map((i) => i.modelo)).toEqual(['Keller Crono Full 110 A D/T', 'Keller Crono Classic Eco 110 R T/T'])
     expect(items[0]).toMatchObject({ codigo: '960001', marca: 'Keller', cc: 110, precio: 2737310 })
+  })
+
+  it('con "$ Contado" del sistema y "contado" de la planilla, usa el de la planilla y avisa', () => {
+    const filas = [
+      ['Código', 'Artículo', 'Marca', '$ Contado', 'contado', 'financiado'],
+      [960033, 'MOTOMEL SKUA 150', 'MOTOMEL', 4481370, 3047600, 2900000],
+    ]
+    const d = detectarColumnas(filas)
+    expect(d.columnas.contado).toBe(4)
+    expect(d.columnas.tarjeta).toBe(5)
+    expect(d.dudas).toContain('contado')
+    expect(leerLista(filas, d)[0]).toMatchObject({ precio: 3047600, tarjeta: 2900000 })
   })
 
   it('una lista de proveedor con precio y costo: usa el costo con margen si no hay precio', () => {
