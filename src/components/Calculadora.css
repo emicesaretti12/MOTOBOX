@@ -93,6 +93,28 @@
 .calc-opcion.alcanza { border-color: rgba(22, 163, 74, 0.45); background: rgba(22, 163, 74, 0.05); }
 .calc-opcion.no-alcanza { opacity: 0.45; }
 
+/* ---------- Pasos como la planilla ---------- */
+.calc-paso { display: flex; flex-direction: column; gap: 10px; }
+.calc-pila { display: flex; flex-direction: column; gap: 10px; }
+.calc-paso + .calc-paso { border-top: 1px solid #ebebf0; padding-top: 14px; }
+.calc-paso-cab { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; color: #1c1c1e; }
+.calc-paso-cab b { width: 22px; height: 22px; border-radius: 50%; background: #1c1c1e; color: #fff; font-size: 12px; display: grid; place-items: center; flex: 0 0 auto; }
+.calc-paso-cab .calc-link { margin-left: auto; }
+.calc-campo select:disabled { background: #f5f5f7; color: #aeaeb2; }
+.calc-precio { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f5f5f7; border-radius: 12px; padding: 12px; }
+.calc-precio div { display: flex; flex-direction: column; gap: 2px; }
+.calc-precio span { font-size: 12px; color: #636366; }
+.calc-precio strong { font-size: 20px; color: #1c1c1e; font-variant-numeric: tabular-nums; }
+.calc-precio .calc-link { grid-column: 1 / -1; justify-self: start; }
+.calc-final { display: flex; flex-direction: column; gap: 2px; border-radius: 12px; padding: 12px 14px; background: rgba(0, 122, 255, 0.07); border: 1px solid rgba(0, 122, 255, 0.25); }
+.calc-final span { font-size: 13px; color: #0a4fbf; font-weight: 600; }
+.calc-final strong { font-size: 26px; color: #1c1c1e; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.calc-final small { font-size: 12px; color: #636366; }
+.calc-tope { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #636366; }
+.calc-tope input { width: 120px; height: 34px; border: 1px solid #d1d1d6; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 14px; }
+.calc-resultados .calc-panel-cab { flex-wrap: wrap; }
+.calc-grid { grid-template-columns: minmax(0, 380px) minmax(0, 1fr); }
+
 /* ---------- Lista de precios ---------- */
 .calc-barra {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;

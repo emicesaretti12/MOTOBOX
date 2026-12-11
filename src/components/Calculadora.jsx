@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Calculator, Copy, MessageCircle, Settings2, Plus, Trash2, Download, Check, FileSpreadsheet, Search, RotateCcw, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
@@ -71,6 +71,11 @@ export default function Calculadora({ movil = false }) {
   const [importando, setImportando] = useState(false)
   const [copiado, setCopiado] = useState(false)
   const [presupuesto, setPresupuesto] = useState('')
+  const [marca, setMarca] = useState('')
+  const [aMano, setAMano] = useState(false)
+  const [editarPrecio, setEditarPrecio] = useState(false)
+  const [forma, setForma] = useState('')
+  const [plan, setPlan] = useState('')
   const [ocultos, setOcultos] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('calc-ocultos') ?? '[]')) } catch { return new Set() } })
   const cascoPorDefecto = useRef(false)
 
@@ -93,13 +98,16 @@ export default function Calculadora({ movil = false }) {
   }, [config, lead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function nueva() {
-    setMoto(''); setPrecio(''); setTarjeta(''); setCc(null); setAnticipo(''); setPatente(''); setPresupuesto(''); setElegidas(new Set())
+    setMarca(''); setMoto(''); setPrecio(''); setTarjeta(''); setCc(null); setAnticipo(''); setPatente(''); setPresupuesto('')
+    setForma(''); setPlan(''); setAMano(false); setElegidas(new Set())
   }
 
   function elegirMoto(nombre) {
     setMoto(nombre)
     const m = config?.motos.find((x) => x.modelo === nombre)
     if (!m) return
+    setAMano(false); setEditarPrecio(false)
+    setMarca(m.marca || m.modelo.split(' ')[0])
     setPrecio(miles(m.precio))
     setTarjeta(miles(m.tarjeta))
     setCc(m.cc)
@@ -131,9 +139,16 @@ export default function Calculadora({ movil = false }) {
       credito: { ...cot.credito, opciones: elegidas.size ? cot.credito.opciones : cot.credito.opciones.filter(sirve) },
     }
   }, [cot, visibles, elegidas, tope])
+  // Si eligió una forma de pago (como en la planilla), el presupuesto va con esa; si además tocó opciones, con las tocadas.
+  const elegidasTexto = useMemo(() => {
+    if (elegidas.size) return elegidas
+    if (forma === 'contado') return new Set(['contado'])
+    if (plan) return new Set(['contado', plan])
+    return elegidas
+  }, [elegidas, forma, plan])
   const texto = useMemo(() => textoPresupuesto({
-    cot: cotTexto, modelo: nombreMoto, cliente: lead?.nombre, vendedor: profile?.full_name, validezDias: config?.validez_dias, elegidas,
-  }), [cotTexto, nombreMoto, lead, profile, config, elegidas])
+    cot: cotTexto, modelo: nombreMoto, cliente: lead?.nombre, vendedor: profile?.full_name, validezDias: config?.validez_dias, elegidas: elegidasTexto,
+  }), [cotTexto, nombreMoto, lead, profile, config, elegidasTexto])
 
   const alternar = (k) => setElegidas((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
@@ -167,6 +182,11 @@ export default function Calculadora({ movil = false }) {
   }
 
   const hayPlanes = planesCargados(config)
+  const marcas = [...new Set(config.motos.map((m) => m.marca || m.modelo.split(' ')[0]).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const modelosMarca = config.motos.filter((m) => (m.marca || m.modelo.split(' ')[0]) === marca).sort((a, b) => a.modelo.localeCompare(b.modelo))
+  const motoElegida = !aMano && config.motos.some((m) => m.modelo === moto)
+  const opcionesForma = !cot ? [] : forma === 'credito' ? cot.credito.opciones : (cot.tarjetas.find((t) => t.id === forma)?.opciones ?? [])
+  const opcionElegida = opcionesForma.find((o) => o.clave === plan) ?? null
   const otrosMonto = totalOtros(config)
   const tarjetaSugerida = precioTarjeta(config, leerPrecio(precio), null)
   const ultima = config.motos.reduce((max, m) => (m.actualizado && m.actualizado > max ? m.actualizado : max), '')
@@ -201,81 +221,146 @@ export default function Calculadora({ movil = false }) {
           {lead && (
             <div className="calc-lead">Cotizando para <strong>{lead.nombre || 'el cliente'}</strong>{lead.modelo_interes ? ` · pidió ${lead.modelo_interes}` : ''}</div>
           )}
-          <div className="calc-campo">
-            <span className="calc-etiqueta-fila">Moto {(moto || precio) && <button type="button" className="calc-link chico" onClick={nueva}><RotateCcw size={13} /> Nueva cotización</button>}</span>
-            {config.motos.length > 0 ? (
-              <BuscadorMoto motos={config.motos} valor={moto} onTexto={setMoto} onElegir={(m) => elegirMoto(m.modelo)} />
-            ) : (
-              <input placeholder="Nombre de la moto" aria-label="Moto" value={moto} onChange={(e) => setMoto(e.target.value)} />
+
+          <div className="calc-paso">
+            <div className="calc-paso-cab"><b>1</b> Moto {(moto || precio) && <button type="button" className="calc-link chico" onClick={nueva}><RotateCcw size={13} /> Nueva cotización</button>}</div>
+            {marcas.length > 0 && (
+              <div className="calc-pila">
+                <label className="calc-campo">
+                  <span>Marca</span>
+                  <select value={marca} onChange={(e) => { setMarca(e.target.value); setMoto(''); setPrecio(''); setTarjeta(''); setCc(null); setPatente(''); setAMano(false) }}>
+                    <option value="">Elegí la marca</option>
+                    {marcas.map((m) => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                </label>
+                <label className="calc-campo">
+                  <span>Modelo</span>
+                  <select value={aMano ? '__mano' : (modelosMarca.some((m) => m.modelo === moto) ? moto : '')} disabled={!marca}
+                    onChange={(e) => {
+                      if (e.target.value === '__mano') { setAMano(true); setMoto(''); setPrecio(''); setTarjeta(''); setCc(null); return }
+                      elegirMoto(e.target.value)
+                    }}>
+                    <option value="">{marca ? 'Elegí el modelo' : 'Primero la marca'}</option>
+                    {modelosMarca.map((m) => <option key={`${m.codigo ?? ''}-${m.modelo}`} value={m.modelo}>{sinMarca(m.modelo, marca)}{m.cc ? ` (${m.cc} cc)` : ''}</option>)}
+                    <option value="__mano">Otro modelo (precio a mano)</option>
+                  </select>
+                </label>
+              </div>
+            )}
+            {(aMano || !marcas.length) && (
+              <label className="calc-campo">
+                <span>Nombre de la moto</span>
+                <input placeholder="Ej: Honda Wave 110" value={moto} onChange={(e) => setMoto(e.target.value)} />
+              </label>
+            )}
+            {motoElegida && !editarPrecio ? (
+              <div className="calc-precio">
+                <div><span>Precio contado</span><strong>{pesos(leerPrecio(precio) ?? 0)}</strong></div>
+                <div><span>Precio tarjeta / financiado</span><strong>{cot ? pesos(cot.tarjeta.moto) : '—'}</strong></div>
+                {isAdmin && <button type="button" className="calc-link chico" onClick={() => setEditarPrecio(true)}>Cambiar precio</button>}
+              </div>
+            ) : (aMano || editarPrecio || !marcas.length) && (
+              <div className="calc-dos">
+                <label className="calc-campo">
+                  <span>Precio contado</span>
+                  <input inputMode="numeric" placeholder="Ej: 1.650.000" value={precio} onChange={(e) => setPrecio(e.target.value)} />
+                </label>
+                <label className="calc-campo">
+                  <span>Precio tarjeta</span>
+                  <input inputMode="numeric" placeholder={tarjetaSugerida ? miles(tarjetaSugerida) : 'Igual al contado'} value={tarjeta} onChange={(e) => setTarjeta(e.target.value)} />
+                </label>
+              </div>
             )}
           </div>
-          <div className="calc-dos">
-            <label className="calc-campo">
-              <span>Precio contado</span>
-              <input inputMode="numeric" placeholder="Ej: 1.650.000" value={precio} onChange={(e) => setPrecio(e.target.value)} />
-            </label>
-            <label className="calc-campo">
-              <span>Precio tarjeta</span>
-              <input inputMode="numeric" placeholder={tarjetaSugerida ? miles(tarjetaSugerida) : 'Igual al contado'} value={tarjeta} onChange={(e) => setTarjeta(e.target.value)} />
-            </label>
-          </div>
-          {config.patentes.length > 0 && (
-            <label className="calc-campo">
-              <span>Patentamiento{cc ? ` · ${cc} cc` : ''}</span>
-              <select value={patente} onChange={(e) => setPatente(e.target.value)}>
-                <option value="">Sin patente</option>
-                {config.patentes.map((p, i) => (
-                  <option key={i} value={i}>{p.nombre || (p.hasta_cc ? `Hasta ${p.hasta_cc} cc` : 'Más cilindrada')} — {pesos(montoPatente(config, i, cot?.tarjeta.moto ?? 0))}</option>
-                ))}
-              </select>
-            </label>
+
+          {(config.patentes.length > 0 || config.cascos.length > 0 || config.sellado_pct > 0 || otrosMonto > 0) && (
+            <div className="calc-paso">
+              <div className="calc-paso-cab"><b>2</b> Patente, casco y sellado</div>
+              {config.patentes.length > 0 && (
+                <label className="calc-campo">
+                  <span>Patentamiento{cc ? ` · ${cc} cc` : ''}</span>
+                  <select value={patente} onChange={(e) => setPatente(e.target.value)}>
+                    <option value="">Sin patente</option>
+                    {config.patentes.map((p, i) => (
+                      <option key={i} value={i}>{p.nombre || (p.hasta_cc ? `Hasta ${p.hasta_cc} cc` : 'Más cilindrada')} — {pesos(montoPatente(config, i, cot?.tarjeta.moto ?? 0))}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {config.cascos.length > 0 && (
+                <label className="calc-campo">
+                  <span>Casco</span>
+                  <select value={casco} onChange={(e) => setCasco(e.target.value)}>
+                    <option value="">No sumar</option>
+                    {config.cascos.map((c, i) => <option key={i} value={i}>{c.nombre} — {pesos(c.monto)}</option>)}
+                  </select>
+                </label>
+              )}
+              {config.sellado_pct > 0 && (
+                <label className="calc-check">
+                  <input type="checkbox" checked={sellado} onChange={(e) => setSellado(e.target.checked)} />
+                  Sellado {config.sellado_pct.toLocaleString('es-AR')} %{cot ? ` — ${pesos(cot.gastos.selladoContado)}` : ''}
+                </label>
+              )}
+              {otrosMonto > 0 && (
+                <label className="calc-check">
+                  <input type="checkbox" checked={otros} onChange={(e) => setOtros(e.target.checked)} />
+                  Formulario y flete — {pesos(otrosMonto)}
+                </label>
+              )}
+              {cot && (
+                <div className="calc-resumen">
+                  <div><span>Moto</span><strong>{pesos(cot.contado.moto)}</strong></div>
+                  {cot.gastos.patente > 0 && <div><span>Patentamiento</span><strong>{pesos(cot.gastos.patente)}</strong></div>}
+                  {cot.gastos.casco > 0 && <div><span>Casco</span><strong>{pesos(cot.gastos.casco)}</strong></div>}
+                  {cot.gastos.selladoContado > 0 && <div><span>Sellado</span><strong>{pesos(cot.gastos.selladoContado)}</strong></div>}
+                  {cot.gastos.otros > 0 && <div><span>Formulario y flete</span><strong>{pesos(cot.gastos.otros)}</strong></div>}
+                  <div className="total"><span>Total operación contado</span><strong>{pesos(cot.contado.precio)}</strong></div>
+                  {hayPlanes && cot.tarjeta.total !== cot.contado.precio && <div><span>Total operación con tarjeta</span><strong>{pesos(cot.tarjeta.total)}</strong></div>}
+                </div>
+              )}
+            </div>
           )}
-          {config.cascos.length > 0 && (
-            <label className="calc-campo">
-              <span>Casco</span>
-              <select value={casco} onChange={(e) => setCasco(e.target.value)}>
-                <option value="">No sumar</option>
-                {config.cascos.map((c, i) => <option key={i} value={i}>{c.nombre} — {pesos(c.monto)}</option>)}
-              </select>
-            </label>
-          )}
-          {config.sellado_pct > 0 && (
-            <label className="calc-check">
-              <input type="checkbox" checked={sellado} onChange={(e) => setSellado(e.target.checked)} />
-              Sumar sellado ({config.sellado_pct.toLocaleString('es-AR')} %)
-            </label>
-          )}
-          {otrosMonto > 0 && (
-            <label className="calc-check">
-              <input type="checkbox" checked={otros} onChange={(e) => setOtros(e.target.checked)} />
-              Sumar formulario y flete ({pesos(otrosMonto)})
-            </label>
-          )}
-          <div className="calc-dos">
+
+          <div className="calc-paso">
+            <div className="calc-paso-cab"><b>3</b> Forma de pago</div>
+            <div className="calc-pila">
+              <label className="calc-campo">
+                <span>Paga con</span>
+                <select value={forma} onChange={(e) => { setForma(e.target.value); setPlan(''); setElegidas(new Set()) }}>
+                  <option value="">Elegí</option>
+                  <option value="contado">Contado / transferencia</option>
+                  {config.tarjetas.filter((t) => t.opciones.some((o) => o.recargo_pct != null)).map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
+                  {config.credito.opciones.some((o) => o.recargo_pct != null) && <option value="credito">{config.credito.nombre}</option>}
+                </select>
+              </label>
+              {forma && forma !== 'contado' && (
+                <label className="calc-campo">
+                  <span>Cuotas</span>
+                  <select value={plan} onChange={(e) => { setPlan(e.target.value); setElegidas(new Set()) }}>
+                    <option value="">Elegí</option>
+                    {opcionesForma.map((o) => <option key={o.clave} value={o.clave}>{nombreOpcion(o)} de {pesos(o.cuota)}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
             <label className="calc-campo">
               <span>Entrega / anticipo</span>
               <input inputMode="numeric" placeholder="0" value={anticipo} onChange={(e) => setAnticipo(e.target.value)} />
             </label>
-            {hayPlanes && (
-              <label className="calc-campo">
-                <span>Puede pagar por mes</span>
-                <input inputMode="numeric" placeholder="Opcional" value={presupuesto} onChange={(e) => setPresupuesto(e.target.value)} />
-              </label>
+            {cot && forma === 'contado' && (
+              <div className="calc-final"><span>Total contado</span><strong>{pesos(cot.contado.precio)}</strong>
+                {cot.anticipo > 0 && <small>Entrega {pesos(cot.anticipo)} · resta {pesos(Math.max(0, cot.contado.precio - cot.anticipo))}</small>}</div>
+            )}
+            {cot && opcionElegida && (
+              <div className="calc-final"><span>{nombreOpcion(opcionElegida)}</span><strong>{pesos(opcionElegida.cuota)}</strong>
+                <small>Cupón {pesos(opcionElegida.total)} · coef. {(1 + opcionElegida.recargo_pct / 100).toLocaleString('es-AR', { maximumFractionDigits: 4 })}{cot.anticipo > 0 ? ` · financia ${pesos(cot.aFinanciar)} (entrega ${pesos(cot.anticipo)})` : ''}</small></div>
+            )}
+            {cot && forma === 'credito' && cot.credito.falta_anticipo > 0 && (
+              <p className="calc-nota">Necesita entregar al menos {pesos(cot.credito.anticipo_min)} (le faltan {pesos(cot.credito.falta_anticipo)}).</p>
             )}
           </div>
-          {cot && (
-            <div className="calc-resumen">
-              <div><span>Moto (contado)</span><strong>{pesos(cot.contado.moto)}</strong></div>
-              {cot.gastos.patente > 0 && <div><span>Patentamiento</span><strong>{pesos(cot.gastos.patente)}</strong></div>}
-              {cot.gastos.casco > 0 && <div><span>Casco</span><strong>{pesos(cot.gastos.casco)}</strong></div>}
-              {cot.gastos.selladoContado > 0 && <div><span>Sellado</span><strong>{pesos(cot.gastos.selladoContado)}</strong></div>}
-              {cot.gastos.otros > 0 && <div><span>Formulario y flete</span><strong>{pesos(cot.gastos.otros)}</strong></div>}
-              <div className="total"><span>Total contado</span><strong>{pesos(cot.contado.precio)}</strong></div>
-              {hayPlanes && <div><span>Total con tarjeta</span><strong>{pesos(cot.tarjeta.total)}</strong></div>}
-              {cot.anticipo > 0 && <div><span>Entrega</span><strong>− {pesos(cot.anticipo)}</strong></div>}
-              {hayPlanes && cot.anticipo > 0 && <div className="total"><span>A financiar</span><strong>{pesos(cot.aFinanciar)}</strong></div>}
-            </div>
-          )}
+
           {isAdmin && (
             <button className="calc-boton secundario" onClick={() => setEditando(true)}><Settings2 size={16} /> Precios, gastos y planes</button>
           )}
@@ -286,6 +371,15 @@ export default function Calculadora({ movil = false }) {
             <div className="calc-vacio"><Calculator size={40} strokeWidth={1.5} /><p>Elegí una moto o poné un precio para ver todas las formas de pago.</p></div>
           ) : (
             <>
+              <div className="calc-panel-cab">
+                <h3>Todas las formas de pago</h3>
+                {hayPlanes && (
+                  <label className="calc-tope">
+                    <span>Puede pagar por mes</span>
+                    <input inputMode="numeric" placeholder="Opcional" value={presupuesto} onChange={(e) => setPresupuesto(e.target.value)} />
+                  </label>
+                )}
+              </div>
               {cot.tarjetas.length > 1 && (
                 <div className="calc-chips" role="group" aria-label="Formas de pago que se muestran">
                   {cot.tarjetas.map((t) => (
@@ -358,56 +452,7 @@ function Opcion({ k, elegidas, onToggle, izq, der, sub, alcanza = null }) {
   )
 }
 
-const plano = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-// Buscador de motos: se escribe cualquier parte ("crono full", "wave", "150", el código) y se elige con el teclado o tocando.
-function BuscadorMoto({ motos, valor, onTexto, onElegir }) {
-  const [abierto, setAbierto] = useState(false)
-  const [activa, setActiva] = useState(0)
-  const id = useId()
-  const lista = useRef(null)
-  const palabras = plano(valor).split(/\s+/).filter(Boolean)
-  const elegida = motos.find((m) => m.modelo === valor)
-  const resultados = useMemo(() => {
-    if (!palabras.length || elegida) return motos.slice(0, 50)
-    return motos.filter((m) => { const t = plano(`${m.modelo} ${m.codigo ?? ''} ${m.cc ?? ''}`); return palabras.every((p) => t.includes(p)) }).slice(0, 50)
-  }, [motos, valor]) // eslint-disable-line react-hooks/exhaustive-deps
-  const elegir = (m) => { onElegir(m); setAbierto(false) }
-
-  useEffect(() => { lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }) }, [activa])
-
-  function teclas(e) {
-    if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setActiva((a) => Math.min(a + 1, resultados.length - 1)) }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiva((a) => Math.max(a - 1, 0)) }
-    else if (e.key === 'Enter' && abierto && resultados[activa]) { e.preventDefault(); elegir(resultados[activa]) }
-    else if (e.key === 'Escape') setAbierto(false)
-  }
-
-  return (
-    <div className="calc-buscador">
-      <div className="calc-buscador-campo">
-        <Search size={16} aria-hidden="true" />
-        <input role="combobox" aria-expanded={abierto} aria-controls={id} aria-autocomplete="list" aria-label="Moto"
-          aria-activedescendant={abierto && resultados[activa] ? `${id}-${activa}` : undefined}
-          placeholder={`Buscá entre ${motos.length} motos: marca, modelo o código`} value={valor} autoComplete="off"
-          onChange={(e) => { onTexto(e.target.value); setAbierto(true); setActiva(0) }}
-          onFocus={(e) => { setAbierto(true); if (elegida) e.target.select() }} onBlur={() => setTimeout(() => setAbierto(false), 150)} onKeyDown={teclas} />
-        {valor && <button type="button" className="calc-icono gris" aria-label="Borrar" onMouseDown={(e) => e.preventDefault()} onClick={() => { onTexto(''); setAbierto(true) }}><X size={15} /></button>}
-      </div>
-      {abierto && (
-        <ul className="calc-buscador-lista" id={id} role="listbox" ref={lista}>
-          {resultados.length ? resultados.map((m, i) => (
-            <li key={`${m.codigo ?? ''}-${m.modelo}-${i}`} id={`${id}-${i}`} role="option" aria-selected={i === activa}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(m)} onMouseEnter={() => setActiva(i)}>
-              <span>{m.modelo}<small>{[m.cc && `${m.cc} cc`, m.codigo && `cód. ${m.codigo}`].filter(Boolean).join(' · ')}</small></span>
-              <strong>{m.precio ? pesos(m.precio) : '—'}</strong>
-            </li>
-          )) : <li className="vacio" role="option" aria-selected="false" aria-disabled="true">No hay motos con "{valor}". Podés escribir el precio a mano.</li>}
-        </ul>
-      )}
-    </div>
-  )
-}
+const sinMarca = (modelo, marca) => (marca && modelo.toLowerCase().startsWith(`${marca.toLowerCase()} `) ? modelo.slice(marca.length + 1) : modelo)
 
 // ---------- Configuración (solo admin) ----------
 const aTexto = (n) => (n == null ? '' : String(n).replace('.', ','))
