@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Calculator, Copy, MessageCircle, Settings2, Plus, Trash2, Download, Check } from 'lucide-react'
+import { Calculator, Copy, MessageCircle, Settings2, Plus, Trash2, Download, Check, FileSpreadsheet, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { leerPrecio } from '../lib/venta'
 import {
-  CLAVE_CONFIG, CONFIG_INICIAL, normalizarConfig, cotizar, textoPresupuesto, planesCargados, motoParaLead, pesos, totalExtras,
+  CLAVE_CONFIG, CONFIG_INICIAL, normalizarConfig, cotizar, textoPresupuesto, planesCargados, motoParaLead, pesos, totalOtros,
+  tramoPatente, montoPatente, precioTarjeta, nombreOpcion, hojasParaExportar,
 } from '../lib/calculadora'
+import { descargarXlsx } from '../lib/xlsx'
+import ImportarLista from './ImportarLista'
 import './Calculadora.css'
 
 const telefonoWa = (t) => {
@@ -15,6 +18,10 @@ const telefonoWa = (t) => {
   if (d.length < 8) return ''
   return d.startsWith('54') ? d : `54${d}`
 }
+const miles = (n) => (n ? Number(n).toLocaleString('es-AR') : '')
+// Las fechas se guardan como "2026-12-11" (día local): se arman a mano para que no se corran por la zona horaria.
+const fechaCorta = (iso) => { const [a, m, d] = String(iso ?? '').slice(0, 10).split('-'); return a && m && d ? `${Number(d)}/${Number(m)}/${a.slice(2)}` : '' }
+const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 export function useConfigCalculadora() {
   const [config, setConfig] = useState(null)
@@ -29,9 +36,22 @@ export function useConfigCalculadora() {
   return { config, error, cargar, setConfig }
 }
 
-// Calculadora de precios y cuotas, como la de las concesionarias. Se usa en la compu y en el celular.
+// Guarda la configuración (solo admin). Devuelve la config guardada o null si falló.
+async function guardarConfig(c, { profile, cuenta }) {
+  const valor = normalizarConfig({ ...c, actualizado_at: new Date().toISOString(), actualizado_por: profile?.full_name ?? null })
+  const { error } = await supabase.from('crm_config')
+    .upsert({ clave: CLAVE_CONFIG, valor, descripcion: 'Calculadora: lista de precios de las motos, gastos y planes de pago' }, { onConflict: cuenta ? 'cuenta_id,clave' : 'clave' })
+  return error ? null : valor
+}
+
+function exportar(config) {
+  const hoy = hoyLocal()
+  descargarXlsx(`Lista de precios ${hoy}.xlsx`, hojasParaExportar(config))
+}
+
+// Calculadora de precios y cuotas, como la planilla de las concesionarias. Se usa en la compu y en el celular.
 export default function Calculadora({ movil = false }) {
-  const { profile, isAdmin } = useAuth()
+  const { profile, isAdmin, cuenta } = useAuth()
   const { addToast } = useToast()
   const [params] = useSearchParams()
   const leadId = params.get('lead')
@@ -39,10 +59,16 @@ export default function Calculadora({ movil = false }) {
   const [lead, setLead] = useState(null)
   const [moto, setMoto] = useState('')
   const [precio, setPrecio] = useState('')
+  const [tarjeta, setTarjeta] = useState('')
+  const [cc, setCc] = useState(null)
   const [anticipo, setAnticipo] = useState('')
-  const [conExtras, setConExtras] = useState(false)
+  const [patente, setPatente] = useState('')
+  const [casco, setCasco] = useState('')
+  const [sellado, setSellado] = useState(true)
+  const [otros, setOtros] = useState(false)
   const [elegidas, setElegidas] = useState(() => new Set())
   const [editando, setEditando] = useState(false)
+  const [importando, setImportando] = useState(false)
   const [copiado, setCopiado] = useState(false)
 
   // Si viene desde un lead, trae su nombre, teléfono y la moto que pidió.
@@ -60,13 +86,24 @@ export default function Calculadora({ movil = false }) {
   function elegirMoto(nombre) {
     setMoto(nombre)
     const m = config?.motos.find((x) => x.modelo === nombre)
-    setPrecio(m?.precio ? m.precio.toLocaleString('es-AR') : '')
+    if (!m) return
+    setPrecio(miles(m.precio))
+    setTarjeta(miles(m.tarjeta))
+    setCc(m.cc)
+    const t = tramoPatente(config, m.cc)
+    setPatente(t == null ? '' : String(t))
     setElegidas(new Set())
   }
 
   const cot = useMemo(() => (config ? cotizar(config, {
-    precio: leerPrecio(precio), anticipo: leerPrecio(anticipo) ?? 0, conExtras,
-  }) : null), [config, precio, anticipo, conExtras])
+    precio: leerPrecio(precio),
+    tarjeta: leerPrecio(tarjeta),
+    anticipo: leerPrecio(anticipo) ?? 0,
+    patente: patente === '' ? null : Number(patente),
+    casco: casco === '' ? null : Number(casco),
+    sellado,
+    otros,
+  }) : null), [config, precio, tarjeta, anticipo, patente, casco, sellado, otros])
 
   const nombreMoto = moto || 'Moto 0 km'
   const texto = useMemo(() => textoPresupuesto({
@@ -79,6 +116,18 @@ export default function Calculadora({ movil = false }) {
     try { await navigator.clipboard.writeText(texto); setCopiado(true); setTimeout(() => setCopiado(false), 1800) } catch { addToast('No se pudo copiar', 'error') }
   }
   const linkWa = `https://wa.me/${telefonoWa(lead?.telefono)}?text=${encodeURIComponent(texto)}`
+
+  async function aplicarImportacion(motos, cantidad) {
+    const guardada = await guardarConfig({ ...config, motos }, { profile, cuenta })
+    if (!guardada) { addToast('No se pudo guardar. ¿Sos administrador?', 'error'); return false }
+    setConfig(guardada)
+    addToast(`${cantidad} ${cantidad === 1 ? 'precio actualizado' : 'precios actualizados'}`, 'success')
+    if (moto) {
+      const m = guardada.motos.find((x) => x.modelo === moto)
+      if (m) { setPrecio(miles(m.precio)); setTarjeta(miles(m.tarjeta)) }
+    }
+    return true
+  }
 
   if (!config) return <div className="calc-cargando">Cargando calculadora…</div>
   if (editando) {
@@ -93,7 +142,9 @@ export default function Calculadora({ movil = false }) {
   }
 
   const hayPlanes = planesCargados(config)
-  const extras = totalExtras(config)
+  const otrosMonto = totalOtros(config)
+  const tarjetaSugerida = precioTarjeta(config, leerPrecio(precio), null)
+  const ultima = config.motos.reduce((max, m) => (m.actualizado && m.actualizado > max ? m.actualizado : max), '')
 
   return (
     <div className={`calc ${movil ? 'calc-movil' : ''}`}>
@@ -101,8 +152,22 @@ export default function Calculadora({ movil = false }) {
       {!hayPlanes && (
         <div className="calc-aviso">
           {isAdmin
-            ? <>Todavía no cargaste los recargos de las tarjetas ni del crédito. Por ahora solo calcula el contado. <button className="calc-link" onClick={() => setEditando(true)}>Cargar planes</button></>
-            : 'Todavía no están cargados los recargos de las tarjetas ni del crédito. Por ahora solo calcula el contado: pedile al administrador que los cargue.'}
+            ? <>Todavía no cargaste los coeficientes de las tarjetas ni del crédito. Por ahora solo calcula el contado. <button className="calc-link" onClick={() => setEditando(true)}>Cargar planes</button></>
+            : 'Todavía no están cargados los coeficientes de las tarjetas ni del crédito. Por ahora solo calcula el contado: pedile al administrador que los cargue.'}
+        </div>
+      )}
+
+      {(isAdmin || config.motos.length > 0) && (
+        <div className="calc-barra">
+          <span>
+            {config.motos.length
+              ? <>Lista de precios: <strong>{config.motos.length} motos</strong>{ultima ? ` · actualizada el ${fechaCorta(ultima)}` : ''}</>
+              : 'Todavía no hay lista de precios cargada.'}
+          </span>
+          <div className="calc-acciones">
+            {isAdmin && <button className="calc-boton chico" onClick={() => setImportando(true)}><FileSpreadsheet size={15} /> Actualizar precios desde Excel</button>}
+            {config.motos.length > 0 && <button className="calc-boton secundario chico" onClick={() => exportar(config)}><Download size={15} /> Descargar lista</button>}
+          </div>
         </div>
       )}
 
@@ -113,34 +178,79 @@ export default function Calculadora({ movil = false }) {
           )}
           <label className="calc-campo">
             <span>Moto</span>
-            <select value={moto} onChange={(e) => elegirMoto(e.target.value)}>
-              <option value="">{config.motos.length ? 'Elegí una moto…' : 'Otra (precio a mano)'}</option>
-              {config.motos.map((m) => <option key={m.modelo} value={m.modelo}>{m.modelo}{m.precio ? ` — ${pesos(m.precio)}` : ''}</option>)}
-            </select>
+            {config.motos.length > 0 ? (
+              <>
+                <input list="calc-motos" placeholder="Buscá por marca o modelo…" value={moto}
+                  onChange={(e) => { const v = e.target.value; setMoto(v); if (config.motos.some((m) => m.modelo === v)) elegirMoto(v) }} />
+                <datalist id="calc-motos">
+                  {config.motos.map((m) => <option key={`${m.codigo ?? ''}-${m.modelo}`} value={m.modelo}>{m.precio ? pesos(m.precio) : ''}</option>)}
+                </datalist>
+              </>
+            ) : (
+              <input placeholder="Nombre de la moto" value={moto} onChange={(e) => setMoto(e.target.value)} />
+            )}
           </label>
-          <label className="calc-campo">
-            <span>Precio de lista (contado)</span>
-            <input inputMode="numeric" placeholder="Ej: 1.650.000" value={precio} onChange={(e) => setPrecio(e.target.value)} />
-          </label>
+          <div className="calc-dos">
+            <label className="calc-campo">
+              <span>Precio contado</span>
+              <input inputMode="numeric" placeholder="Ej: 1.650.000" value={precio} onChange={(e) => setPrecio(e.target.value)} />
+            </label>
+            <label className="calc-campo">
+              <span>Precio tarjeta</span>
+              <input inputMode="numeric" placeholder={tarjetaSugerida ? miles(tarjetaSugerida) : 'Igual al contado'} value={tarjeta} onChange={(e) => setTarjeta(e.target.value)} />
+            </label>
+          </div>
+          {config.patentes.length > 0 && (
+            <label className="calc-campo">
+              <span>Patentamiento{cc ? ` · ${cc} cc` : ''}</span>
+              <select value={patente} onChange={(e) => setPatente(e.target.value)}>
+                <option value="">Sin patente</option>
+                {config.patentes.map((p, i) => (
+                  <option key={i} value={i}>{p.nombre || (p.hasta_cc ? `Hasta ${p.hasta_cc} cc` : 'Más cilindrada')} — {pesos(montoPatente(config, i, cot?.tarjeta.moto ?? 0))}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          {config.cascos.length > 0 && (
+            <label className="calc-campo">
+              <span>Casco</span>
+              <select value={casco} onChange={(e) => setCasco(e.target.value)}>
+                <option value="">No sumar</option>
+                {config.cascos.map((c, i) => <option key={i} value={i}>{c.nombre} — {pesos(c.monto)}</option>)}
+              </select>
+            </label>
+          )}
+          {config.sellado_pct > 0 && (
+            <label className="calc-check">
+              <input type="checkbox" checked={sellado} onChange={(e) => setSellado(e.target.checked)} />
+              Sumar sellado ({config.sellado_pct.toLocaleString('es-AR')} %)
+            </label>
+          )}
+          {otrosMonto > 0 && (
+            <label className="calc-check">
+              <input type="checkbox" checked={otros} onChange={(e) => setOtros(e.target.checked)} />
+              Sumar formulario y flete ({pesos(otrosMonto)})
+            </label>
+          )}
           <label className="calc-campo">
             <span>Entrega / anticipo</span>
             <input inputMode="numeric" placeholder="0" value={anticipo} onChange={(e) => setAnticipo(e.target.value)} />
           </label>
-          {extras > 0 && (
-            <label className="calc-check">
-              <input type="checkbox" checked={conExtras} onChange={(e) => setConExtras(e.target.checked)} />
-              Sumar patentamiento, formulario y flete ({pesos(extras)})
-            </label>
-          )}
           {cot && (
             <div className="calc-resumen">
-              <div><span>Precio</span><strong>{pesos(cot.base)}</strong></div>
+              <div><span>Moto (contado)</span><strong>{pesos(cot.contado.moto)}</strong></div>
+              {cot.gastos.patente > 0 && <div><span>Patentamiento</span><strong>{pesos(cot.gastos.patente)}</strong></div>}
+              {cot.gastos.casco > 0 && <div><span>Casco</span><strong>{pesos(cot.gastos.casco)}</strong></div>}
+              {cot.gastos.selladoContado > 0 && <div><span>Sellado</span><strong>{pesos(cot.gastos.selladoContado)}</strong></div>}
+              {cot.gastos.otros > 0 && <div><span>Formulario y flete</span><strong>{pesos(cot.gastos.otros)}</strong></div>}
+              <div className="total"><span>Total contado</span><strong>{pesos(cot.contado.precio)}</strong></div>
+              {hayPlanes && <div><span>Total con tarjeta</span><strong>{pesos(cot.tarjeta.total)}</strong></div>}
               {cot.anticipo > 0 && <div><span>Entrega</span><strong>− {pesos(cot.anticipo)}</strong></div>}
-              <div className="total"><span>A financiar</span><strong>{pesos(cot.aFinanciar)}</strong></div>
+              {hayPlanes && cot.anticipo > 0 && <div className="total"><span>A financiar</span><strong>{pesos(cot.aFinanciar)}</strong></div>}
             </div>
           )}
           {isAdmin && (
-            <button className="calc-boton secundario" onClick={() => setEditando(true)}><Settings2 size={16} /> Precios y planes</button>
+            <button className="calc-boton secundario" onClick={() => setEditando(true)}><Settings2 size={16} /> Precios, gastos y planes</button>
           )}
         </section>
 
@@ -158,8 +268,9 @@ export default function Calculadora({ movil = false }) {
                 <div className="calc-bloque" key={t.id}>
                   <h3>💳 {t.nombre}</h3>
                   {t.opciones.map((o) => (
-                    <Opcion key={o.cuotas} k={`${t.id}-${o.cuotas}`} elegidas={elegidas} onToggle={alternar}
-                      izq={`${o.cuotas} cuotas`} der={pesos(o.cuota)} sub={`Total ${pesos(o.total)}${o.recargo_pct ? ` · +${o.recargo_pct}%` : ' · sin interés'}`} />
+                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar}
+                      izq={nombreOpcion(o)} der={pesos(o.cuota)}
+                      sub={`Cupón ${pesos(o.total)} · coef. ${(1 + o.recargo_pct / 100).toLocaleString('es-AR', { maximumFractionDigits: 4 })}`} />
                   ))}
                 </div>
               ))}
@@ -169,7 +280,7 @@ export default function Calculadora({ movil = false }) {
                   {cot.credito.falta_anticipo > 0 ? (
                     <p className="calc-nota">Necesita entregar al menos {pesos(cot.credito.anticipo_min)} (le faltan {pesos(cot.credito.falta_anticipo)}).</p>
                   ) : cot.credito.opciones.map((o) => (
-                    <Opcion key={o.cuotas} k={`credito-${o.cuotas}`} elegidas={elegidas} onToggle={alternar}
+                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar}
                       izq={`${o.cuotas} cuotas`} der={pesos(o.cuota)} sub={`Total ${pesos(o.total)}`} />
                   ))}
                 </div>
@@ -189,6 +300,8 @@ export default function Calculadora({ movil = false }) {
           </div>
         </section>
       )}
+
+      {importando && <ImportarLista motos={config.motos} onAplicar={aplicarImportacion} onCerrar={() => setImportando(false)} />}
     </div>
   )
 }
@@ -207,73 +320,145 @@ function Opcion({ k, elegidas, onToggle, izq, der, sub }) {
 }
 
 // ---------- Configuración (solo admin) ----------
-const aTexto = (n) => (n == null ? '' : String(n))
+const aTexto = (n) => (n == null ? '' : String(n).replace('.', ','))
 const aNumero = (t) => { const v = parseFloat(String(t).replace(',', '.')); return Number.isFinite(v) ? v : null }
+// En las concesionarias se habla de coeficiente (1,38); se guarda como recargo (38 %).
+const aCoef = (pctRecargo) => (pctRecargo == null ? '' : String(Math.round((1 + pctRecargo / 100) * 10000) / 10000).replace('.', ','))
+const dePct = (t) => { const c = aNumero(t); return c == null ? null : Math.round((c - 1) * 100 * 10000) / 10000 }
+const POR_PAGINA = 60
 
 function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
   const { profile, cuenta } = useAuth()
   const { addToast } = useToast()
   const [c, setC] = useState(() => structuredClone(inicial))
   const [guardando, setGuardando] = useState(false)
+  const [importando, setImportando] = useState(false)
+  const [busqueda, setBusqueda] = useState('')
+  const [mostrar, setMostrar] = useState(POR_PAGINA)
   const cambiar = (fn) => setC((prev) => { const n = structuredClone(prev); fn(n); return n })
 
   async function importarInventario() {
-    const { data, error } = await supabase.from('inventario_motos').select('marca, modelo, precio').order('marca')
+    const { data, error } = await supabase.from('inventario_motos').select('marca, modelo, precio, cilindrada').order('marca')
     if (error) { addToast('No se pudo leer el inventario', 'error'); return }
     cambiar((n) => {
       for (const r of data ?? []) {
         const modelo = `${r.marca ?? ''} ${r.modelo ?? ''}`.replace(/\s+/g, ' ').trim()
         if (!modelo || n.motos.some((m) => m.modelo.toLowerCase() === modelo.toLowerCase())) continue
-        n.motos.push({ modelo, precio: Number(r.precio) || null })
+        const cc = parseInt(String(r.cilindrada ?? '').replace(/\D/g, ''), 10)
+        n.motos.push({ marca: r.marca ?? null, modelo, precio: Number(r.precio) || null, tarjeta: null, cc: Number.isFinite(cc) ? cc : null, codigo: null, actualizado: null })
       }
     })
   }
 
   async function guardar() {
     setGuardando(true)
-    const valor = normalizarConfig({ ...c, actualizado_at: new Date().toISOString(), actualizado_por: profile?.full_name ?? null })
-    const { error } = await supabase.from('crm_config')
-      .upsert({ clave: CLAVE_CONFIG, valor, descripcion: 'Calculadora: precios de las motos y recargos de cada plan de pago' }, { onConflict: cuenta ? 'cuenta_id,clave' : 'clave' })
+    const valor = await guardarConfig(c, { profile, cuenta })
     setGuardando(false)
-    if (error) { addToast('No se pudo guardar. ¿Sos administrador?', 'error'); return }
+    if (!valor) { addToast('No se pudo guardar. ¿Sos administrador?', 'error'); return }
     onGuardada(valor)
   }
 
+  const q = busqueda.trim().toLowerCase()
+  const indices = c.motos.map((m, i) => i).filter((i) => !q || `${c.motos[i].modelo} ${c.motos[i].codigo ?? ''}`.toLowerCase().includes(q))
+
   const filaOpcion = (lista, i, o) => (
     <div className="calc-fila" key={i}>
-      <input className="corto" inputMode="numeric" value={aTexto(o.cuotas)} onChange={(e) => cambiar((n) => { lista(n)[i].cuotas = Math.round(aNumero(e.target.value) ?? 0) })} />
-      <span>cuotas · recargo</span>
-      <input className="corto" inputMode="decimal" placeholder="—" value={aTexto(o.recargo_pct)} onChange={(e) => cambiar((n) => { lista(n)[i].recargo_pct = aNumero(e.target.value) })} />
-      <span>%</span>
+      <input className="corto" inputMode="numeric" aria-label="Cuotas" value={aTexto(o.cuotas)} onChange={(e) => cambiar((n) => { lista(n)[i].cuotas = Math.round(aNumero(e.target.value) ?? 0) })} />
+      <span>cuotas · coef.</span>
+      <CampoCoef valor={o.recargo_pct} onCambio={(v) => cambiar((n) => { lista(n)[i].recargo_pct = v })} />
+      <input className="medio" placeholder="Nombre (opcional)" aria-label="Nombre del plan" value={o.etiqueta ?? ''} onChange={(e) => cambiar((n) => { lista(n)[i].etiqueta = e.target.value || null })} />
       <button className="calc-icono" aria-label="Quitar" onClick={() => cambiar((n) => { lista(n).splice(i, 1) })}><Trash2 size={15} /></button>
     </div>
   )
 
   return (
     <div className={`calc calc-editor ${movil ? 'calc-movil' : ''}`}>
-      <div className="calc-aviso">El recargo es el % total que se suma al monto a financiar (0 = sin interés). Si lo dejás vacío, esa opción no aparece.</div>
+      <div className="calc-aviso">El coeficiente es por cuánto se multiplica el monto (1,38 = 38 % de recargo; 1 = sin interés). Si lo dejás vacío, esa opción no aparece.</div>
 
       <section className="calc-panel">
         <div className="calc-panel-cab">
-          <h3>Motos y precios de contado</h3>
-          <button className="calc-boton secundario chico" onClick={importarInventario}><Download size={14} /> Traer del inventario</button>
-        </div>
-        {c.motos.map((m, i) => (
-          <div className="calc-fila" key={i}>
-            <input value={m.modelo} placeholder="Modelo" onChange={(e) => cambiar((n) => { n.motos[i].modelo = e.target.value })} />
-            <input className="medio" inputMode="numeric" placeholder="Precio" value={m.precio ? m.precio.toLocaleString('es-AR') : ''}
-              onChange={(e) => cambiar((n) => { n.motos[i].precio = leerPrecio(e.target.value) })} />
-            <button className="calc-icono" aria-label="Quitar" onClick={() => cambiar((n) => { n.motos.splice(i, 1) })}><Trash2 size={15} /></button>
+          <h3>Lista de precios ({c.motos.length})</h3>
+          <div className="calc-acciones">
+            <button className="calc-boton chico" onClick={() => setImportando(true)}><FileSpreadsheet size={14} /> Importar Excel</button>
+            {c.motos.length > 0 && <button className="calc-boton secundario chico" onClick={() => exportar(c)}><Download size={14} /> Exportar</button>}
+            <button className="calc-boton secundario chico" onClick={importarInventario}>Traer del inventario</button>
           </div>
-        ))}
-        <button className="calc-link" onClick={() => cambiar((n) => { n.motos.push({ modelo: '', precio: null }) })}><Plus size={14} /> Agregar moto</button>
+        </div>
+        {c.motos.length > 8 && (
+          <label className="calc-buscar">
+            <Search size={15} />
+            <input placeholder="Buscar moto o código" value={busqueda} onChange={(e) => { setBusqueda(e.target.value); setMostrar(POR_PAGINA) }} />
+          </label>
+        )}
+        {c.motos.length > 0 && (
+          <div className="calc-fila calc-fila-cab" aria-hidden="true">
+            <span className="ancho">Moto</span><span className="cc">cc</span><span className="medio">Contado</span><span className="medio">Tarjeta</span><span className="hueco" />
+          </div>
+        )}
+        {indices.slice(0, mostrar).map((i) => {
+          const m = c.motos[i]
+          return (
+            <div className="calc-fila" key={i}>
+              <input value={m.modelo} placeholder="Modelo" aria-label="Modelo" onChange={(e) => cambiar((n) => { n.motos[i].modelo = e.target.value })} />
+              <input className="cc" inputMode="numeric" placeholder="cc" aria-label="Cilindrada" value={m.cc ?? ''} onChange={(e) => cambiar((n) => { n.motos[i].cc = aNumero(e.target.value) })} />
+              <input className="medio" inputMode="numeric" placeholder="Contado" aria-label="Precio contado" value={miles(m.precio)}
+                onChange={(e) => cambiar((n) => { n.motos[i].precio = leerPrecio(e.target.value); n.motos[i].actualizado = hoyLocal() })} />
+              <input className="medio" inputMode="numeric" placeholder={miles(precioTarjeta(c, m.precio, null)) || 'Tarjeta'} aria-label="Precio tarjeta" value={miles(m.tarjeta)}
+                onChange={(e) => cambiar((n) => { n.motos[i].tarjeta = leerPrecio(e.target.value); n.motos[i].actualizado = hoyLocal() })} />
+              <button className="calc-icono" aria-label="Quitar" onClick={() => cambiar((n) => { n.motos.splice(i, 1) })}><Trash2 size={15} /></button>
+            </div>
+          )
+        })}
+        {indices.length > mostrar && <button className="calc-link" onClick={() => setMostrar((x) => x + POR_PAGINA)}>Ver más ({indices.length - mostrar})</button>}
+        <button className="calc-link" onClick={() => { cambiar((n) => { n.motos.unshift({ modelo: '', precio: null, tarjeta: null, cc: null, codigo: null, marca: null, actualizado: null }) }); setBusqueda('') }}><Plus size={14} /> Agregar moto</button>
       </section>
 
       <section className="calc-panel">
-        <h3>Contado</h3>
+        <h3>Contado y tarjeta</h3>
         <div className="calc-fila">
-          <span>Descuento</span>
+          <span className="ancho">Descuento de contado</span>
           <input className="corto" inputMode="decimal" value={aTexto(c.contado.descuento_pct)} onChange={(e) => cambiar((n) => { n.contado.descuento_pct = aNumero(e.target.value) ?? 0 })} />
+          <span>%</span>
+        </div>
+        <div className="calc-fila">
+          <span className="ancho">Si una moto no tiene precio de tarjeta, sumarle al contado</span>
+          <input className="corto" inputMode="decimal" value={aTexto(c.contado.recargo_tarjeta_pct)} onChange={(e) => cambiar((n) => { n.contado.recargo_tarjeta_pct = aNumero(e.target.value) ?? 0 })} />
+          <span>%</span>
+        </div>
+      </section>
+
+      <section className="calc-panel">
+        <h3>Patentamiento según cilindrada</h3>
+        {c.patentes.map((p, i) => (
+          <div className="calc-fila" key={i}>
+            <input placeholder="Nombre (ej: Hasta 130cc)" aria-label="Nombre del tramo" value={p.nombre} onChange={(e) => cambiar((n) => { n.patentes[i].nombre = e.target.value })} />
+            <span>hasta</span>
+            <input className="corto" inputMode="numeric" placeholder="∞" aria-label="Hasta cilindrada" value={p.hasta_cc ?? ''} onChange={(e) => cambiar((n) => { n.patentes[i].hasta_cc = aNumero(e.target.value) })} />
+            <span>cc</span>
+            <input className="medio" inputMode="numeric" placeholder="Monto" aria-label="Monto" value={miles(p.monto)} onChange={(e) => cambiar((n) => { n.patentes[i].monto = leerPrecio(e.target.value) ?? 0 })} />
+            <span>o</span>
+            <input className="corto" inputMode="decimal" placeholder="%" aria-label="Porcentaje del precio" value={aTexto(p.pct)} onChange={(e) => cambiar((n) => { n.patentes[i].pct = aNumero(e.target.value) })} />
+            <span>% si vale más de</span>
+            <input className="medio" inputMode="numeric" placeholder="—" aria-label="Desde precio" value={miles(p.pct_desde)} onChange={(e) => cambiar((n) => { n.patentes[i].pct_desde = leerPrecio(e.target.value) })} />
+            <button className="calc-icono" aria-label="Quitar" onClick={() => cambiar((n) => { n.patentes.splice(i, 1) })}><Trash2 size={15} /></button>
+          </div>
+        ))}
+        <button className="calc-link" onClick={() => cambiar((n) => { n.patentes.push({ nombre: '', hasta_cc: null, monto: 0, pct: null, pct_desde: null }) })}><Plus size={14} /> Agregar tramo</button>
+      </section>
+
+      <section className="calc-panel">
+        <h3>Casco y sellado</h3>
+        {c.cascos.map((k, i) => (
+          <div className="calc-fila" key={i}>
+            <input placeholder="Ej: 1 casco de operación" aria-label="Casco" value={k.nombre} onChange={(e) => cambiar((n) => { n.cascos[i].nombre = e.target.value })} />
+            <input className="medio" inputMode="numeric" placeholder="Monto" aria-label="Monto" value={miles(k.monto)} onChange={(e) => cambiar((n) => { n.cascos[i].monto = leerPrecio(e.target.value) ?? 0 })} />
+            <button className="calc-icono" aria-label="Quitar" onClick={() => cambiar((n) => { n.cascos.splice(i, 1) })}><Trash2 size={15} /></button>
+          </div>
+        ))}
+        <button className="calc-link" onClick={() => cambiar((n) => { n.cascos.push({ nombre: '', monto: 0 }) })}><Plus size={14} /> Agregar opción de casco</button>
+        <div className="calc-fila">
+          <span className="ancho">Sellado (sobre el precio de la moto)</span>
+          <input className="corto" inputMode="decimal" value={aTexto(c.sellado_pct)} onChange={(e) => cambiar((n) => { n.sellado_pct = aNumero(e.target.value) ?? 0 })} />
           <span>%</span>
         </div>
       </section>
@@ -285,10 +470,10 @@ function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
             <button className="calc-icono" aria-label="Quitar tarjeta" onClick={() => cambiar((n) => { n.tarjetas.splice(ti, 1) })}><Trash2 size={15} /></button>
           </div>
           {t.opciones.map((o, i) => filaOpcion((n) => n.tarjetas[ti].opciones, i, o))}
-          <button className="calc-link" onClick={() => cambiar((n) => { n.tarjetas[ti].opciones.push({ cuotas: 1, recargo_pct: null }) })}><Plus size={14} /> Agregar cuotas</button>
+          <button className="calc-link" onClick={() => cambiar((n) => { n.tarjetas[ti].opciones.push({ cuotas: 1, recargo_pct: null, etiqueta: null }) })}><Plus size={14} /> Agregar cuotas</button>
         </section>
       ))}
-      <button className="calc-link" onClick={() => cambiar((n) => { n.tarjetas.push({ id: `tarjeta-${Date.now()}`, nombre: 'Otra tarjeta', opciones: [{ cuotas: 3, recargo_pct: null }] }) })}><Plus size={14} /> Agregar tarjeta</button>
+      <button className="calc-link" onClick={() => cambiar((n) => { n.tarjetas.push({ id: `tarjeta-${Date.now()}`, nombre: 'Otra tarjeta', opciones: [{ cuotas: 3, recargo_pct: null, etiqueta: null }] }) })}><Plus size={14} /> Agregar tarjeta</button>
 
       <section className="calc-panel">
         <div className="calc-panel-cab">
@@ -302,15 +487,15 @@ function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
           <span>%</span>
         </div>
         {c.credito.opciones.map((o, i) => filaOpcion((n) => n.credito.opciones, i, o))}
-        <button className="calc-link" onClick={() => cambiar((n) => { n.credito.opciones.push({ cuotas: 12, recargo_pct: null }) })}><Plus size={14} /> Agregar cuotas</button>
+        <button className="calc-link" onClick={() => cambiar((n) => { n.credito.opciones.push({ cuotas: 12, recargo_pct: null, etiqueta: null }) })}><Plus size={14} /> Agregar cuotas</button>
       </section>
 
       <section className="calc-panel">
-        <h3>Gastos que se pueden sumar</h3>
-        {[['patentamiento', 'Patentamiento'], ['formulario', 'Formulario'], ['flete', 'Flete / alistamiento']].map(([k, t]) => (
+        <h3>Otros gastos que se pueden sumar</h3>
+        {[['formulario', 'Formulario'], ['flete', 'Flete / alistamiento']].map(([k, t]) => (
           <div className="calc-fila" key={k}>
             <span className="ancho">{t}</span>
-            <input className="medio" inputMode="numeric" placeholder="0" value={c.extras[k] ? Number(c.extras[k]).toLocaleString('es-AR') : ''}
+            <input className="medio" inputMode="numeric" placeholder="0" value={miles(c.extras[k])}
               onChange={(e) => cambiar((n) => { n.extras[k] = leerPrecio(e.target.value) ?? 0 })} />
           </div>
         ))}
@@ -325,6 +510,21 @@ function EditorConfig({ inicial, onCancelar, onGuardada, movil }) {
         <button className="calc-boton secundario" onClick={onCancelar} disabled={guardando}>Cancelar</button>
         <button className="calc-boton" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
       </div>
+
+      {importando && (
+        <ImportarLista motos={c.motos} onCerrar={() => setImportando(false)}
+          onAplicar={async (motos, cantidad) => { cambiar((n) => { n.motos = motos }); addToast(`${cantidad} cambios listos: tocá Guardar para que queden`, 'success'); return true }} />
+      )}
     </div>
+  )
+}
+
+// Campo de coeficiente: se escribe libre ("1,38") y se guarda como recargo al salir.
+function CampoCoef({ valor, onCambio }) {
+  const [t, setT] = useState(aCoef(valor))
+  useEffect(() => { setT(aCoef(valor)) }, [valor])
+  return (
+    <input className="corto" inputMode="decimal" placeholder="—" aria-label="Coeficiente" value={t}
+      onChange={(e) => setT(e.target.value)} onBlur={() => onCambio(t.trim() === '' ? null : dePct(t))} />
   )
 }

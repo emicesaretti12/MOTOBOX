@@ -71,6 +71,87 @@
 .calc-icono:hover { background: rgba(255, 59, 48, 0.08); }
 .calc-acciones.fijas { justify-content: flex-end; }
 
+/* ---------- Lista de precios ---------- */
+.calc-barra {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  background: #fff; border: 1px solid #ebebf0; border-radius: 14px; padding: 12px 14px; font-size: 14px; color: #48484a;
+}
+.calc-barra strong { color: #1c1c1e; }
+.calc-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.calc-buscar { display: flex; align-items: center; gap: 8px; border: 1px solid #d1d1d6; border-radius: 10px; padding: 0 10px; color: #8e8e93; }
+.calc-buscar input { border: 0; height: 38px; font: inherit; font-size: 15px; flex: 1; min-width: 0; outline: none; color: #1c1c1e; }
+.calc-buscar:focus-within { border-color: #007aff; box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.15); }
+.calc-fila input.cc { flex: 0 0 64px; width: 64px; text-align: center; }
+.calc-fila-cab { font-size: 12px; font-weight: 600; color: #8e8e93; }
+.calc-fila-cab .cc { flex: 0 0 64px; text-align: center; }
+.calc-fila-cab .medio { flex: 0 0 140px; }
+.calc-fila-cab .hueco { flex: 0 0 27px; }
+.calc-icono.gris { color: #636366; }
+.calc-icono.gris:hover { background: #f2f2f7; }
+
+/* ---------- Importar Excel ---------- */
+.imp-fondo { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.35); display: grid; place-items: center; padding: 16px; }
+.imp-caja {
+  background: #fff; border-radius: 16px; width: min(860px, 100%); max-height: min(88vh, 900px); display: flex; flex-direction: column;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2); overflow: hidden;
+}
+.imp-cab { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 8px; }
+.imp-cab h2 { margin: 0; font-size: 18px; font-weight: 700; color: #1c1c1e; }
+.imp-cuerpo { padding: 8px 18px 12px; overflow: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+.imp-soltar {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 36px 20px; cursor: pointer;
+  border: 2px dashed #c7c7cc; border-radius: 14px; background: #fafafa; color: #636366; font: inherit;
+}
+.imp-soltar:hover, .imp-soltar:focus-visible { border-color: #007aff; background: rgba(0, 122, 255, 0.04); outline: none; }
+.imp-soltar strong { font-size: 16px; color: #1c1c1e; }
+.imp-soltar span { font-size: 13px; max-width: 460px; line-height: 1.45; }
+.imp-archivo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; color: #1c1c1e; }
+.imp-archivo span { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+.imp-archivo select, .imp-grilla select, .imp-grilla input {
+  height: 36px; border: 1px solid #d1d1d6; border-radius: 8px; padding: 0 8px; font: inherit; font-size: 14px; background: #fff; min-width: 0;
+}
+.imp-columnas { border: 1px solid #ebebf0; border-radius: 12px; padding: 10px 12px; }
+.imp-columnas summary { cursor: pointer; font-size: 14px; font-weight: 600; color: #1c1c1e; }
+.imp-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 10px; }
+.imp-grilla label { display: flex; flex-direction: column; gap: 4px; }
+.imp-grilla label span { font-size: 12px; font-weight: 600; color: #636366; }
+.imp-nota { margin: 8px 0 0; font-size: 12px; color: #8e8e93; }
+.imp-filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+.imp-filtros button {
+  border: 1px solid #d1d1d6; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; color: #48484a; cursor: pointer;
+}
+.imp-filtros button b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.imp-filtros button.activo { background: #1c1c1e; border-color: #1c1c1e; color: #fff; }
+.imp-tabla-caja { border: 1px solid #ebebf0; border-radius: 12px; overflow: auto; max-height: 46vh; }
+.imp-tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
+.imp-tabla th { position: sticky; top: 0; background: #f5f5f7; text-align: left; font-size: 12px; font-weight: 600; color: #636366; padding: 8px 10px; }
+.imp-tabla td { padding: 8px 10px; border-top: 1px solid #f2f2f7; vertical-align: top; }
+.imp-tabla tr { cursor: pointer; }
+.imp-tabla tr.apagada td { opacity: 0.45; }
+.imp-tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.imp-tabla td:first-child, .imp-tabla th:first-child { width: 32px; }
+.imp-moto { color: #1c1c1e; font-weight: 500; }
+.imp-tabla small { display: block; color: #8e8e93; font-size: 12px; }
+.imp-precio { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.imp-precio s { color: #aeaeb2; }
+.imp-precio em { font-style: normal; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 1px 5px; }
+.imp-precio em.sube { color: #b45309; background: rgba(217, 119, 6, 0.1); }
+.imp-precio em.baja { color: #15803d; background: rgba(22, 163, 74, 0.1); }
+.imp-sin { color: #aeaeb2; }
+.imp-vacio { margin: 0; padding: 24px; text-align: center; color: #8e8e93; font-size: 14px; }
+.imp-pie { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 12px 18px 16px; border-top: 1px solid #ebebf0; font-size: 14px; color: #636366; }
+@media (max-width: 600px) {
+  .imp-fondo { padding: 0; place-items: end stretch; }
+  .imp-caja { border-radius: 16px 16px 0 0; max-height: 94vh; }
+  .imp-pie .calc-acciones { width: 100%; }
+  .imp-pie .calc-boton { flex: 1; }
+  .calc-dos { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .imp-caja { animation: imp-entra 0.18s ease-out; }
+  @keyframes imp-entra { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
 /* ---------- Celular ---------- */
 @media (max-width: 768px) {
   .calc-grid { grid-template-columns: minmax(0, 1fr); }
