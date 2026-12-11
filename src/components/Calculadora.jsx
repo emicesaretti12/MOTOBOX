@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Calculator, Copy, MessageCircle, Settings2, Plus, Trash2, Download, Check, FileSpreadsheet, Search } from 'lucide-react'
+import { Calculator, Copy, MessageCircle, Settings2, Plus, Trash2, Download, Check, FileSpreadsheet, Search, RotateCcw, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
@@ -70,6 +70,15 @@ export default function Calculadora({ movil = false }) {
   const [editando, setEditando] = useState(false)
   const [importando, setImportando] = useState(false)
   const [copiado, setCopiado] = useState(false)
+  const [presupuesto, setPresupuesto] = useState('')
+  const [ocultos, setOcultos] = useState(() => { try { return new Set(JSON.parse(localStorage.getItem('calc-ocultos') ?? '[]')) } catch { return new Set() } })
+  const cascoPorDefecto = useRef(false)
+
+  // Como la planilla: arranca con "1 casco de operación" elegido.
+  useEffect(() => {
+    if (config && !cascoPorDefecto.current && config.cascos.length) { cascoPorDefecto.current = true; setCasco('0') }
+  }, [config])
+  useEffect(() => { try { localStorage.setItem('calc-ocultos', JSON.stringify([...ocultos])) } catch { /* sin almacenamiento */ } }, [ocultos])
 
   // Si viene desde un lead, trae su nombre, teléfono y la moto que pidió.
   useEffect(() => {
@@ -82,6 +91,10 @@ export default function Calculadora({ movil = false }) {
     const m = motoParaLead(config, lead.modelo_interes)
     if (m) elegirMoto(m.modelo)
   }, [config, lead]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  function nueva() {
+    setMoto(''); setPrecio(''); setTarjeta(''); setCc(null); setAnticipo(''); setPatente(''); setPresupuesto(''); setElegidas(new Set())
+  }
 
   function elegirMoto(nombre) {
     setMoto(nombre)
@@ -105,10 +118,22 @@ export default function Calculadora({ movil = false }) {
     otros,
   }) : null), [config, precio, tarjeta, anticipo, patente, casco, sellado, otros])
 
+  const tope = leerPrecio(presupuesto)
+  const visibles = useMemo(() => (cot ? cot.tarjetas.filter((t) => !ocultos.has(t.id)) : []), [cot, ocultos])
   const nombreMoto = moto || 'Moto 0 km'
+  // Sin nada tocado va lo que se ve (y, si puso cuánto puede pagar, solo las cuotas que le alcanzan).
+  const cotTexto = useMemo(() => {
+    if (!cot) return null
+    const sirve = (o) => !tope || o.cuota <= tope
+    return {
+      ...cot,
+      tarjetas: visibles.map((t) => ({ ...t, opciones: elegidas.size ? t.opciones : t.opciones.filter(sirve) })),
+      credito: { ...cot.credito, opciones: elegidas.size ? cot.credito.opciones : cot.credito.opciones.filter(sirve) },
+    }
+  }, [cot, visibles, elegidas, tope])
   const texto = useMemo(() => textoPresupuesto({
-    cot, modelo: nombreMoto, cliente: lead?.nombre, vendedor: profile?.full_name, validezDias: config?.validez_dias, elegidas,
-  }), [cot, nombreMoto, lead, profile, config, elegidas])
+    cot: cotTexto, modelo: nombreMoto, cliente: lead?.nombre, vendedor: profile?.full_name, validezDias: config?.validez_dias, elegidas,
+  }), [cotTexto, nombreMoto, lead, profile, config, elegidas])
 
   const alternar = (k) => setElegidas((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
 
@@ -176,20 +201,14 @@ export default function Calculadora({ movil = false }) {
           {lead && (
             <div className="calc-lead">Cotizando para <strong>{lead.nombre || 'el cliente'}</strong>{lead.modelo_interes ? ` · pidió ${lead.modelo_interes}` : ''}</div>
           )}
-          <label className="calc-campo">
-            <span>Moto</span>
+          <div className="calc-campo">
+            <span className="calc-etiqueta-fila">Moto {(moto || precio) && <button type="button" className="calc-link chico" onClick={nueva}><RotateCcw size={13} /> Nueva cotización</button>}</span>
             {config.motos.length > 0 ? (
-              <>
-                <input list="calc-motos" placeholder="Buscá por marca o modelo…" value={moto}
-                  onChange={(e) => { const v = e.target.value; setMoto(v); if (config.motos.some((m) => m.modelo === v)) elegirMoto(v) }} />
-                <datalist id="calc-motos">
-                  {config.motos.map((m) => <option key={`${m.codigo ?? ''}-${m.modelo}`} value={m.modelo}>{m.precio ? pesos(m.precio) : ''}</option>)}
-                </datalist>
-              </>
+              <BuscadorMoto motos={config.motos} valor={moto} onTexto={setMoto} onElegir={(m) => elegirMoto(m.modelo)} />
             ) : (
-              <input placeholder="Nombre de la moto" value={moto} onChange={(e) => setMoto(e.target.value)} />
+              <input placeholder="Nombre de la moto" aria-label="Moto" value={moto} onChange={(e) => setMoto(e.target.value)} />
             )}
-          </label>
+          </div>
           <div className="calc-dos">
             <label className="calc-campo">
               <span>Precio contado</span>
@@ -232,10 +251,18 @@ export default function Calculadora({ movil = false }) {
               Sumar formulario y flete ({pesos(otrosMonto)})
             </label>
           )}
-          <label className="calc-campo">
-            <span>Entrega / anticipo</span>
-            <input inputMode="numeric" placeholder="0" value={anticipo} onChange={(e) => setAnticipo(e.target.value)} />
-          </label>
+          <div className="calc-dos">
+            <label className="calc-campo">
+              <span>Entrega / anticipo</span>
+              <input inputMode="numeric" placeholder="0" value={anticipo} onChange={(e) => setAnticipo(e.target.value)} />
+            </label>
+            {hayPlanes && (
+              <label className="calc-campo">
+                <span>Puede pagar por mes</span>
+                <input inputMode="numeric" placeholder="Opcional" value={presupuesto} onChange={(e) => setPresupuesto(e.target.value)} />
+              </label>
+            )}
+          </div>
           {cot && (
             <div className="calc-resumen">
               <div><span>Moto (contado)</span><strong>{pesos(cot.contado.moto)}</strong></div>
@@ -259,16 +286,28 @@ export default function Calculadora({ movil = false }) {
             <div className="calc-vacio"><Calculator size={40} strokeWidth={1.5} /><p>Elegí una moto o poné un precio para ver todas las formas de pago.</p></div>
           ) : (
             <>
-              <p className="calc-ayuda">Tocá las opciones que querés mandarle. Si no tocás ninguna, va todo.</p>
+              {cot.tarjetas.length > 1 && (
+                <div className="calc-chips" role="group" aria-label="Formas de pago que se muestran">
+                  {cot.tarjetas.map((t) => (
+                    <button key={t.id} type="button" aria-pressed={!ocultos.has(t.id)} className={ocultos.has(t.id) ? '' : 'activo'}
+                      onClick={() => setOcultos((prev) => { const n = new Set(prev); if (n.has(t.id)) n.delete(t.id); else n.add(t.id); return n })}>
+                      {t.nombre}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <p className="calc-ayuda">
+                {tope ? `Resaltadas las cuotas de hasta ${pesos(tope)}. ` : ''}Tocá las opciones que querés mandarle. Si no tocás ninguna, va lo que se ve.
+              </p>
               <div className="calc-bloque">
                 <h3>💵 Contado{cot.contado.descuento_pct ? ` (${cot.contado.descuento_pct}% off)` : ''}</h3>
                 <Opcion k="contado" elegidas={elegidas} onToggle={alternar} izq="Un pago" der={pesos(cot.contado.precio)} />
               </div>
-              {cot.tarjetas.map((t) => (
+              {visibles.map((t) => (
                 <div className="calc-bloque" key={t.id}>
                   <h3>💳 {t.nombre}</h3>
                   {t.opciones.map((o) => (
-                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar}
+                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar} alcanza={tope ? o.cuota <= tope : null}
                       izq={nombreOpcion(o)} der={pesos(o.cuota)}
                       sub={`Cupón ${pesos(o.total)} · coef. ${(1 + o.recargo_pct / 100).toLocaleString('es-AR', { maximumFractionDigits: 4 })}`} />
                   ))}
@@ -280,7 +319,7 @@ export default function Calculadora({ movil = false }) {
                   {cot.credito.falta_anticipo > 0 ? (
                     <p className="calc-nota">Necesita entregar al menos {pesos(cot.credito.anticipo_min)} (le faltan {pesos(cot.credito.falta_anticipo)}).</p>
                   ) : cot.credito.opciones.map((o) => (
-                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar}
+                    <Opcion key={o.clave} k={o.clave} elegidas={elegidas} onToggle={alternar} alcanza={tope ? o.cuota <= tope : null}
                       izq={`${o.cuotas} cuotas`} der={pesos(o.cuota)} sub={`Total ${pesos(o.total)}`} />
                   ))}
                 </div>
@@ -306,16 +345,67 @@ export default function Calculadora({ movil = false }) {
   )
 }
 
-function Opcion({ k, elegidas, onToggle, izq, der, sub }) {
+function Opcion({ k, elegidas, onToggle, izq, der, sub, alcanza = null }) {
   const activa = elegidas.has(k)
   return (
-    <button type="button" className={`calc-opcion ${activa ? 'activa' : ''}`} onClick={() => onToggle(k)} aria-pressed={activa}>
+    <button type="button" className={`calc-opcion ${activa ? 'activa' : ''} ${alcanza === true ? 'alcanza' : alcanza === false ? 'no-alcanza' : ''}`} onClick={() => onToggle(k)} aria-pressed={activa}>
       <span className="calc-opcion-izq">
         <span className="calc-tilde">{activa && <Check size={13} strokeWidth={3} />}</span>
         <span>{izq}{sub && <small>{sub}</small>}</span>
       </span>
       <strong>{der}</strong>
     </button>
+  )
+}
+
+const plano = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Buscador de motos: se escribe cualquier parte ("crono full", "wave", "150", el código) y se elige con el teclado o tocando.
+function BuscadorMoto({ motos, valor, onTexto, onElegir }) {
+  const [abierto, setAbierto] = useState(false)
+  const [activa, setActiva] = useState(0)
+  const id = useId()
+  const lista = useRef(null)
+  const palabras = plano(valor).split(/\s+/).filter(Boolean)
+  const elegida = motos.find((m) => m.modelo === valor)
+  const resultados = useMemo(() => {
+    if (!palabras.length || elegida) return motos.slice(0, 50)
+    return motos.filter((m) => { const t = plano(`${m.modelo} ${m.codigo ?? ''} ${m.cc ?? ''}`); return palabras.every((p) => t.includes(p)) }).slice(0, 50)
+  }, [motos, valor]) // eslint-disable-line react-hooks/exhaustive-deps
+  const elegir = (m) => { onElegir(m); setAbierto(false) }
+
+  useEffect(() => { lista.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }) }, [activa])
+
+  function teclas(e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setAbierto(true); setActiva((a) => Math.min(a + 1, resultados.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActiva((a) => Math.max(a - 1, 0)) }
+    else if (e.key === 'Enter' && abierto && resultados[activa]) { e.preventDefault(); elegir(resultados[activa]) }
+    else if (e.key === 'Escape') setAbierto(false)
+  }
+
+  return (
+    <div className="calc-buscador">
+      <div className="calc-buscador-campo">
+        <Search size={16} aria-hidden="true" />
+        <input role="combobox" aria-expanded={abierto} aria-controls={id} aria-autocomplete="list" aria-label="Moto"
+          aria-activedescendant={abierto && resultados[activa] ? `${id}-${activa}` : undefined}
+          placeholder={`Buscá entre ${motos.length} motos: marca, modelo o código`} value={valor} autoComplete="off"
+          onChange={(e) => { onTexto(e.target.value); setAbierto(true); setActiva(0) }}
+          onFocus={(e) => { setAbierto(true); if (elegida) e.target.select() }} onBlur={() => setTimeout(() => setAbierto(false), 150)} onKeyDown={teclas} />
+        {valor && <button type="button" className="calc-icono gris" aria-label="Borrar" onMouseDown={(e) => e.preventDefault()} onClick={() => { onTexto(''); setAbierto(true) }}><X size={15} /></button>}
+      </div>
+      {abierto && (
+        <ul className="calc-buscador-lista" id={id} role="listbox" ref={lista}>
+          {resultados.length ? resultados.map((m, i) => (
+            <li key={`${m.codigo ?? ''}-${m.modelo}-${i}`} id={`${id}-${i}`} role="option" aria-selected={i === activa}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(m)} onMouseEnter={() => setActiva(i)}>
+              <span>{m.modelo}<small>{[m.cc && `${m.cc} cc`, m.codigo && `cód. ${m.codigo}`].filter(Boolean).join(' · ')}</small></span>
+              <strong>{m.precio ? pesos(m.precio) : '—'}</strong>
+            </li>
+          )) : <li className="vacio" role="option" aria-selected="false" aria-disabled="true">No hay motos con "{valor}". Podés escribir el precio a mano.</li>}
+        </ul>
+      )}
+    </div>
   )
 }
 
