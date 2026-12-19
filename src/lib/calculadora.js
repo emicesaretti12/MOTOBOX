@@ -115,7 +115,15 @@ export function precioTarjeta(config, precio, tarjeta) {
 }
 
 const claveOpcion = (id, o) => `${id}-${o.etiqueta ?? o.cuotas}`
-export const nombreOpcion = (o) => `${o.etiqueta ? `${o.etiqueta} · ` : ''}${o.cuotas === 1 ? '1 pago' : `${o.cuotas} cuotas`}`
+// "Plan Z · 3 cuotas"; si la etiqueta ya dice lo mismo ("3 cuotas", "una cuota") se muestra una sola vez.
+const etiquetaUtil = (o) => {
+  const e = String(o?.etiqueta || '').trim()
+  return /^(\d+|una?)\s+cuotas?$/i.test(e) ? '' : e
+}
+export const nombreOpcion = (o) => {
+  const base = o.cuotas === 1 ? '1 pago' : `${o.cuotas} cuotas`
+  return etiquetaUtil(o) ? `${etiquetaUtil(o)} · ${base}` : base
+}
 
 // Cotiza una moto con todos los planes que tienen recargo cargado.
 //   precio: precio de contado de la moto · tarjeta: precio de tarjeta/financiado (si no, se calcula)
@@ -213,7 +221,7 @@ export function textoPresupuesto({ cot, modelo, cliente, vendedor, validezDias =
     if (!ops.length) continue
     l.push('')
     l.push(`💳 *${t.nombre}*`)
-    for (const o of ops) l.push(`• ${o.etiqueta ? `${o.etiqueta}: ` : ''}${o.cuotas === 1 ? `1 pago de ${pesos(o.cuota)}` : `${o.cuotas} cuotas de ${pesos(o.cuota)}`}`)
+    for (const o of ops) l.push(`• ${etiquetaUtil(o) ? `${etiquetaUtil(o)}: ` : ''}${o.cuotas === 1 ? `1 pago de ${pesos(o.cuota)}` : `${o.cuotas} cuotas de ${pesos(o.cuota)}`}`)
   }
   const cr = cot.credito.opciones.filter((o) => incluye(o.clave))
   if (cr.length) {
