@@ -10,7 +10,8 @@ import RegistrarVenta from '../components/RegistrarVenta'
 import ChatLead from '../components/ChatLead'
 import { FORMA_PAGO_LABELS, nivelPuntaje } from '../lib/verificacion'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
-import { primerMensaje } from '../lib/calientes'
+import { primerMensaje, nombreVisible, primerNombre } from '../lib/calientes'
+import { limpiarHistorial } from '../lib/historial'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
 // Una línea del historial en castellano: "Lead creado", estados con su nombre y quién lo hizo (o el sistema).
@@ -52,14 +53,14 @@ function getLeadTemp(lead, intCount) {
 }
 
 function getTemplates(lead, vendedor) {
-  const name = lead.nombre?.split(' ')[0] || ''
+  const hola = `¡Hola${primerNombre(lead.nombre) ? ' ' + primerNombre(lead.nombre) : ''}!`
   const model = lead.modelo_interes || 'la moto'
   return [
     { label: '👋 Primer contacto', msg: primerMensaje(lead.nombre, vendedor) },
-    { label: '📋 Seguimiento', msg: `¡Hola ${name}! ¿Cómo estás? Te escribo para hacer seguimiento sobre ${model}. ¿Tenés alguna duda? Estoy para ayudarte.` },
-    { label: '📅 Agendar cita', msg: `¡Hola ${name}! ¿Te gustaría pasar por MotoBox para ver ${model} en persona? ¿Qué día te queda cómodo?` },
-    { label: '💰 Oferta', msg: `¡Hola ${name}! Tenemos una promoción especial en ${model}. ¿Te interesa que te cuente los detalles?` },
-    { label: '🔄 Reactivación', msg: `¡Hola ${name}! Hace un tiempo hablamos sobre ${model}. ¿Seguís interesado/a? Tenemos novedades que te pueden interesar.` },
+    { label: '📋 Seguimiento', msg: `${hola} ¿Cómo estás? Te escribo para hacer seguimiento sobre ${model}. ¿Tenés alguna duda? Estoy para ayudarte.` },
+    { label: '📅 Agendar cita', msg: `${hola} ¿Te gustaría pasar por MotoBox para ver ${model} en persona? ¿Qué día te queda cómodo?` },
+    { label: '💰 Oferta', msg: `${hola} Tenemos una promoción especial en ${model}. ¿Te interesa que te cuente los detalles?` },
+    { label: '🔄 Reactivación', msg: `${hola} Hace un tiempo hablamos sobre ${model}. ¿Seguís interesado/a? Tenemos novedades que te pueden interesar.` },
   ]
 }
 
@@ -97,7 +98,7 @@ export default function LeadDetailPage() {
       if (results[0].error) throw results[0].error
       setLead(results[0].data)
       setInteracciones(results[1].data || [])
-      setHistorial(results[2].data || [])
+      setHistorial(limpiarHistorial(results[2].data || []))
       setVendedores(results[3]?.data || [])
     } catch (e) { console.error(e); addToast('Error cargando lead', 'error') }
     finally { setLoading(false) }
@@ -193,7 +194,7 @@ export default function LeadDetailPage() {
       {(() => { const t = getLeadTemp(lead, interacciones.length); return (
         <div className="lead-temp-badge" style={{ background: t.bg, borderLeft: `3px solid ${t.color}`, padding: '8px 14px', borderRadius: '8px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontWeight: 600, color: t.color, fontSize: '0.875rem' }}>{t.label}</span>
-          <span style={{ fontSize: '0.75rem', color: '#71717A' }}>{interacciones.length} interacciones · Creado {fmtDate(lead.created_at)}</span>
+          <span style={{ fontSize: '0.75rem', color: '#71717A' }}>{interacciones.length} {interacciones.length === 1 ? 'interacción' : 'interacciones'} · Creado {fmtDate(lead.created_at)}</span>
         </div>
       ) })()}
 
@@ -201,7 +202,7 @@ export default function LeadDetailPage() {
       <div className="quick-actions">
         <button className="quick-action wa" onClick={() => setShowTemplates(!showTemplates)} disabled={!lead.telefono}><MessageCircle size={16} /> {showTemplates ? 'Cerrar' : 'WhatsApp'}</button>
         <a className="quick-action call" href={lead.telefono ? `tel:${lead.telefono}` : '#'} {...(!lead.telefono && { disabled: true })}><Phone size={16} /> Llamar</a>
-        <a className="quick-action mail" href={lead.email ? `mailto:${lead.email}` : '#'} {...(!lead.email && { disabled: true })}><Mail size={16} /> Email</a>
+        {lead.email && <a className="quick-action mail" href={`mailto:${lead.email}`}><Mail size={16} /> Email</a>}
         {lead.estado !== 'venta_cerrada' && <button className="quick-action vendido" onClick={() => setShowVenta(true)}><BadgeCheck size={16} /> Vendido</button>}
         <button className="quick-action" onClick={() => navigate(`/calculadora?lead=${lead.id}`)}><Calculator size={16} /> Cotizar</button>
         <button className="quick-action edit" onClick={openEdit}><Edit size={16} /> Editar</button>
@@ -234,7 +235,7 @@ export default function LeadDetailPage() {
         <div className="card">
           <div className="card-header"><h3>Datos del lead</h3></div>
           <div className="card-body">
-            <div className="detail-row"><span className="detail-label">Nombre</span><span className="detail-value">{lead.nombre}</span></div>
+            <div className="detail-row"><span className="detail-label">Nombre</span><span className="detail-value">{nombreVisible(lead)}</span></div>
             <div className="detail-row"><span className="detail-label">Teléfono</span><span className="detail-value">{lead.telefono || '-'}</span></div>
             <div className="detail-row"><span className="detail-label">Email</span><span className="detail-value">{lead.email || '-'}</span></div>
             <div className="detail-row"><span className="detail-label">Modelo</span><span className="detail-value">{lead.modelo_interes || '-'}</span></div>

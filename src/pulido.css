@@ -158,3 +158,6 @@ h1, h2, h3 { text-wrap: balance; }
   .data-table.tabla-tarjetas tbody td.tarjeta-acciones { justify-content: flex-end; padding-top: 6px; }
   .data-table.tabla-tarjetas tbody td[colspan] { display: block; text-align: center; }
 }
+
+/* Usados: las etiquetas sobre la foto se leen aunque la foto sea clara */
+.usado-card-badges .badge { background: rgba(255, 255, 255, 0.94); box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18); }

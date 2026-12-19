@@ -115,7 +115,7 @@ export default function AgenteVivoPage() {
           {visibles.length === 0 ? (
             <p className="vivo-vacio">
               {eventos.length === 0
-                ? 'Todavía no hay actividad registrada. Cada mensaje que entre o salga por el bot aparece acá al instante.'
+                ? `No hubo mensajes del bot en las últimas ${HORAS} horas. Cada mensaje que entre o salga aparece acá al instante.`
                 : 'No hay conversaciones con este filtro.'}
             </p>
           ) : visibles.map((c) => {

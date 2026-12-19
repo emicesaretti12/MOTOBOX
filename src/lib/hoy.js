@@ -131,7 +131,7 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado. Los de los últimos 7 días, del más nuevo al más viejo.', leads: listos },
+    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado. Los de la última semana y los que todavía nadie contactó, del más nuevo al más viejo.', leads: listos },
     { clave: 'nuevos', titulo: 'Nuevos por calificar', ayuda: 'Entraron y nadie les habló todavía, pero no se sabe cómo pagan. Preguntales qué moto buscan y cómo la quieren pagar.', leads: nuevos },
     { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver.', leads: volver },
     { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades.', leads: enfriando },

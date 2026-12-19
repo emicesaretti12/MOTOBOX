@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare } from 'lucide-react'
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
-import { yaContactado } from '../lib/calientes'
+import { yaContactado, nombreVisible } from '../lib/calientes'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
@@ -339,7 +339,7 @@ export default function LeadsPage() {
                   <tr key={l.id} className={`clickable ${selected.includes(l.id) ? 'selected' : ''}`}>
                     {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
                     <td data-m="nombre" className="table-cell-primary" onClick={() => navigate(`/leads/${l.id}`)}>
-                      <span className="lead-nombre">{l.nombre}</span>
+                      <span className="lead-nombre">{nombreVisible(l)}</span>
                       <span className="lead-etiquetas"><EtiquetasLead l={l} /></span>
                     </td>
                     <td data-m="contacto" onClick={() => navigate(`/leads/${l.id}`)}><EstadoContacto l={l} /></td>
@@ -380,7 +380,7 @@ export default function LeadsPage() {
                 <div className="kanban-cards">
                   {items.map(l => (
                     <div key={l.id} className="kanban-card" onClick={() => navigate(`/leads/${l.id}`)}>
-                      <div className="kanban-card-name">{l.nombre}</div>
+                      <div className="kanban-card-name">{nombreVisible(l)}</div>
                       <EstadoContacto l={l} />
                       <EtiquetasLead l={l} />
                       {l.modelo_interes && <div className="kanban-card-model">{l.modelo_interes}</div>}
