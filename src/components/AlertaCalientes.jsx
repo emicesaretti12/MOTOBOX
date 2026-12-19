@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { FORMA_PAGO_LABELS } from '../lib/verificacion'
 import { ordenarCalientes, nombreVisible } from '../lib/calientes'
-import { financiaSinAprobar } from '../lib/hoy'
+import { financiaSinAprobar, esListo } from '../lib/hoy'
 import { Flame, BellRing } from 'lucide-react'
 
 // Alerta arriba de todo el CRM: leads calientes (contado, tarjeta, anticipo o BCRA apto) que nadie contactó.
@@ -84,13 +84,20 @@ export default function AlertaCalientes() {
     return () => { activo = false; supabase.removeChannel(canal); clearInterval(reloj) }
   }, [profile?.id, isAdmin])
 
+  // "Listo para comprar" es solo el que de verdad puede comprar (contado, tarjeta, DNI aprobado o pidió asesor);
+  // el resto son nuevos a los que todavía nadie les habló.
+  const listos = leads.filter((l) => l.caliente_at || esListo(l)).length
+  const nuevosSinHablar = leads.length - listos
   // En "Para vender hoy" ya está la lista completa: acá solo avisamos y llevamos ahí.
   if (leads.length === 0 || location.pathname === '/hoy') return null
 
   return (
     <div className="alerta-calientes compacta">
       <span className="alerta-calientes-titulo">
-        <Flame size={16} /> {leads.length === 1 ? '1 lead listo para comprar sin contactar' : `${leads.length} leads listos para comprar sin contactar`}
+        <Flame size={16} /> {[
+          listos ? `${listos} ${listos === 1 ? 'listo para comprar' : 'listos para comprar'}` : '',
+          nuevosSinHablar ? `${nuevosSinHablar} ${nuevosSinHablar === 1 ? 'nuevo' : 'nuevos'} sin hablar` : '',
+        ].filter(Boolean).join(' · ')}
       </span>
       {permiso === 'default' && (
         <button className="btn-link" onClick={() => Notification.requestPermission().then(setPermiso)}>

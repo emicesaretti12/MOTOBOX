@@ -1,4 +1,4 @@
-import { nombreVisible } from '../lib/calientes'
+import { nombreVisible, yaContactado } from '../lib/calientes'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Search, Plus, Users, X } from 'lucide-react'
@@ -14,6 +14,8 @@ import { agruparPorFecha, buscar, cuandoCorto } from './formato'
 const FILTROS = [
   { valor: 'todos', texto: 'Todos', f: () => true },
   { valor: 'alta', texto: 'Listos para comprar', f: (l) => esListo(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) },
+  { valor: 'sin_hablar', texto: 'Sin hablar', f: (l) => !yaContactado(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) && !l.duplicado_de },
+  { valor: 'hablados', texto: 'Ya hablados', f: (l) => yaContactado(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) },
   { valor: 'nuevo', texto: 'Nuevos', f: (l) => l.estado === 'nuevo' },
   { valor: 'contactado', texto: 'Contactados', f: (l) => l.estado === 'contactado' },
   { valor: 'en_negociacion', texto: 'En negociación', f: (l) => l.estado === 'en_negociacion' },
@@ -68,7 +70,7 @@ export default function LeadsMovil() {
                 onClick={() => navigate(`/leads/${l.id}`)}
                 izq={<Avatar nombre={l.nombre} />}
                 titulo={nombreVisible(l)}
-                sub={[l.modelo_interes, LEAD_ORIGEN_LABELS[l.origen]].filter(Boolean).join(' · ') || 'Sin moto elegida'}
+                sub={[yaContactado(l) ? '✓ Hablado' : 'Sin hablar', l.modelo_interes, LEAD_ORIGEN_LABELS[l.origen]].filter(Boolean).join(' · ')}
                 der={<span className="mv-fila-der-col"><span className="mv-hora">{cuandoCorto(l.created_at)}</span><Pastilla tono={TONO_ESTADO[l.estado]}>{LEAD_STATUS_LABELS[l.estado]}</Pastilla></span>}
               />
             ))}
