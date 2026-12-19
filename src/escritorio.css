@@ -223,3 +223,23 @@
 .paso-pill.ambar { background: rgba(217, 119, 6, 0.12); color: #92400E; }
 .paso-pill.violeta { background: rgba(109, 76, 255, 0.11); color: #5B3FE0; }
 .paso-pill.gris { background: rgba(90, 103, 130, 0.10); color: #4A5670; }
+
+/* ---------- Leads: anotar el resultado desde la fila ---------- */
+.data-table tbody tr.anotando td { background: rgba(31, 91, 255, 0.06); }
+.data-table tbody tr.fila-resultado td { background: #F7F9FC; padding: 10px 14px 12px; border-bottom: 1px solid var(--e-linea, #D8DEE8); }
+.data-table tbody tr.fila-resultado:hover { background: transparent; }
+.anotar-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.anotar-titulo { font-size: 0.82rem; font-weight: 600; margin-right: 6px; color: var(--k-texto, #0B1530); }
+.anotar-cerrar { margin-left: auto; }
+.anotar-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.anotar-extra .form-label { margin: 0; font-size: 0.8rem; }
+.anotar-extra .form-input { width: auto; height: 32px; padding: 0 10px; }
+.btn-icon.anotar { color: var(--k-azul, #1F5BFF); }
+.btn-icon.anotar.activo { background: rgba(31, 91, 255, 0.12); }
+.data-table tbody tr.fila-mas td { text-align: center; padding: 10px; background: #fff; }
+.data-table tbody tr.fila-mas:hover { background: transparent; }
+.search-input-wrap { position: relative; }
+.atajo-buscar { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+.search-input-wrap input:focus + .atajo-buscar { display: none; }
+.kanban-mas { font-size: 0.78rem; color: var(--k-texto-2, #5A6782); padding: 8px 4px; text-align: center; }
+.search-input-wrap input { padding-right: 30px; }
