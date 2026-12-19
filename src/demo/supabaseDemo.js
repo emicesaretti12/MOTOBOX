@@ -54,3 +54,10 @@ export async function getCurrentSession() {
 }
 export async function signOut() { const { error } = await supabase.auth.signOut(); return { error } }
 export { traerTodos } from '../lib/paginar'
+
+// ?demo=admin | ?demo=vendedor: entra solo (después de que la app ya montó el login), como un login real.
+const quien = new URLSearchParams(location.search).get('demo')
+if (quien) {
+  const u = USUARIOS.find((x) => (quien === 'admin' ? x.role === 'admin' : x.role === 'empleado'))
+  setTimeout(() => supabase.auth.signInWithPassword({ email: u.email, password: u.password }), 1500)
+}
