@@ -5,11 +5,13 @@ import { useToast } from '../contexts/ToastContext'
 import { Plus, Search, X, Edit, Trash2, DollarSign, TrendingUp, Award } from 'lucide-react'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import RegistrarVenta from '../components/RegistrarVenta'
+import { METODOS_PAGO } from '../lib/venta'
 
 // Fecha para <input type="datetime-local"> en la hora de la computadora (antes se mostraba en UTC: 3 h corrida).
 const aInputLocal = (d) => { const f = d ? new Date(d) : new Date(); return new Date(f.getTime() - f.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
 const EMPTY_SALE = { lead_id: '', moto_id: '', vendedor_id: '', precio_venta: '', metodo_pago: 'efectivo', fecha_venta: '', notas: '' }
-const PAGO_LABELS = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', financiacion: 'Financiación', mixto: 'Mixto' }
+// Mismos nombres que usa «Registrar venta» (lib/venta), más «efectivo» de las ventas cargadas acá antes.
+const PAGO_LABELS = { efectivo: 'Efectivo', ...METODOS_PAGO }
 
 function fmt$(v) { return v ? '$' + Number(v).toLocaleString('es-AR') : '-' }
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' }) : '-' }
