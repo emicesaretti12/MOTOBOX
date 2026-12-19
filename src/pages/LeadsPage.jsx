@@ -21,7 +21,7 @@ function EtiquetasLead({ l }) {
     <>
       {l.puntaje_compra != null && <span className={`badge badge-puntaje badge-puntaje-${nivelPuntaje(l.puntaje_compra)} badge-dni-mini`} title={`Probabilidad de compra: ${l.puntaje_compra}/100${l.puntaje_motivo ? ` — ${l.puntaje_motivo}` : ''}`}>{l.puntaje_compra}</span>}
       {l.duplicado_de && <span className="badge badge-duplicado badge-dni-mini" title="Hay otro lead con el mismo teléfono">Duplicado</span>}
-      {l.prioridad && l.prioridad !== 'media' && <span className={`badge badge-prioridad-${l.prioridad} badge-dni-mini`}>Prioridad {PRIORIDAD_LABELS[l.prioridad]?.toLowerCase()}</span>}
+      {l.prioridad && l.prioridad !== 'media' && <span className={`badge badge-prioridad-${l.prioridad} badge-dni-mini`} title={l.clasificacion_motivo || undefined}>Prioridad {PRIORIDAD_LABELS[l.prioridad]?.toLowerCase()}</span>}
       {l.forma_pago && l.forma_pago !== 'cuotas' && <span className={`badge badge-pago-${l.forma_pago} badge-dni-mini`}>{FORMA_PAGO_LABELS[l.forma_pago] || l.forma_pago}</span>}
       {l.bcra_resultado && <span className={`badge badge-bcra-${l.bcra_resultado} badge-dni-mini`} title={detalleBcra(l)}>{BCRA_LABELS[l.bcra_resultado]}</span>}
       {l.estado_dni && <span className={`badge badge-dni-${l.estado_dni} badge-dni-mini`}>DNI {ESTADO_DNI_LABELS[l.estado_dni]?.toLowerCase()}</span>}

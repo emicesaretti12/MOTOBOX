@@ -32,8 +32,10 @@ export function esCaliente(l) {
 }
 
 // "Listo para comprar": paga de contado, con tarjeta de crédito (o anticipo + tarjeta, que se guarda como tarjeta)
-// o tiene el DNI aprobado por la financiera. Es lo que define la pestaña, haya o no hablado alguien con él.
+// o tiene el DNI aprobado por la financiera, y la base lo calificó en prioridad alta (sabe qué moto quiere y escribió
+// hace poco; ver migración 040). Un "tarjeta" sin moto elegida o de hace semanas queda en media y no entra.
 export function esListo(l) {
+  if (l.prioridad && l.prioridad !== 'alta') return false
   return ['contado', 'tarjeta'].includes(l.forma_pago) || l.estado_dni === 'aprobado'
 }
 

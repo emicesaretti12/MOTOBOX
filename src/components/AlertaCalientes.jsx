@@ -45,7 +45,7 @@ export default function AlertaCalientes() {
     const desde = () => new Date(Date.now() - HORAS * 36e5).toISOString()
     async function cargar() {
       let q = supabase.from('leads')
-        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, bcra_resultado, estado_dni, caliente_at, caliente_motivo, estado, origen, created_at, vendedor:profiles!vendedor_asignado(full_name)')
+        .select('id, nombre, telefono, notas, modelo_interes, forma_pago, prioridad, bcra_resultado, estado_dni, caliente_at, caliente_motivo, estado, origen, created_at, vendedor:profiles!vendedor_asignado(full_name)')
         // Listos para comprar + todo lead nuevo que nadie contactó todavía.
         .or(`caliente_at.gte.${desde()},and(estado.eq.nuevo,created_at.gte.${desde()},ultimo_contacto_at.is.null)`)
         .in('estado', ['nuevo', 'contactado'])
@@ -86,7 +86,7 @@ export default function AlertaCalientes() {
 
   // "Listo para comprar" es solo el que de verdad puede comprar (contado, tarjeta, DNI aprobado o pidió asesor);
   // el resto son nuevos a los que todavía nadie les habló.
-  const listos = leads.filter((l) => l.caliente_at || esListo(l)).length
+  const listos = leads.filter((l) => l.prioridad === 'alta' && (l.caliente_at || esListo(l))).length
   const nuevosSinHablar = leads.length - listos
   // En "Para vender hoy" ya está la lista completa: acá solo avisamos y llevamos ahí.
   // Tampoco en las pantallas de configuración (usuarios, web, sorteo, perfil): ahí distrae y no ayuda a vender.

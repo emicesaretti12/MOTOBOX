@@ -43,7 +43,7 @@ describe('cola de hoy', () => {
     const contactadoMedia = L({ prioridad: 'media', ultimo_contacto_at: hace(2) })
     const contadoBaja = L({ prioridad: 'baja', estado: 'contactado', forma_pago: 'contado', created_at: hace(48), ultimo_contacto_at: hace(30) })
     expect(claves([alta, media, baja, sin, nuevoMedia, contactadoMedia, contadoBaja])).toEqual({
-      citas: [baja.id], calientes: [alta.id, contadoBaja.id], nuevos: [nuevoMedia.id], volver: [media.id, sin.id],
+      citas: [baja.id], calientes: [alta.id], nuevos: [nuevoMedia.id], volver: [contadoBaja.id, media.id, sin.id],
     })
   })
 
@@ -109,14 +109,16 @@ describe('cola de hoy', () => {
   })
 
   it('listos para comprar: contado, tarjeta, anticipo + tarjeta o DNI aprobado, aunque ya los hayan contactado', () => {
-    const base = { estado: 'contactado', prioridad: 'media', created_at: hace(24 * 5) }
+    const base = { estado: 'contactado', prioridad: 'alta', created_at: hace(24 * 5) }
     const contado = L({ ...base, forma_pago: 'contado', ultimo_contacto_at: hace(24 * 4) })
     const anticipoTarjeta = L({ ...base, forma_pago: 'tarjeta', anticipo: '500000', ultimo_contacto_at: hace(24 * 2) })
     const aprobado = L({ ...base, forma_pago: 'anticipo_cuotas', estado_dni: 'aprobado', ultimo_contacto_at: hace(24 * 3) })
     const cuotas = L({ ...base, prioridad: 'alta', forma_pago: 'cuotas', ultimo_contacto_at: hace(30) })
     const hoy = L({ ...base, forma_pago: 'contado', ultimo_contacto_at: hace(2) }) // le hablaron hoy: vuelve mañana
-    expect(claves([contado, anticipoTarjeta, aprobado, cuotas, hoy])).toEqual({
-      calientes: [contado.id, anticipoTarjeta.id, aprobado.id], volver: [cuotas.id],
+    // Tarjeta pero la base lo dejó en media (no sabe qué moto o hace semanas que no escribe): no es "listo".
+    const tarjetaMedia = L({ ...base, prioridad: 'media', forma_pago: 'tarjeta', ultimo_contacto_at: hace(30) })
+    expect(claves([contado, anticipoTarjeta, aprobado, cuotas, hoy, tarjetaMedia])).toEqual({
+      calientes: [contado.id, anticipoTarjeta.id, aprobado.id], volver: [cuotas.id, tarjetaMedia.id],
     })
   })
 
