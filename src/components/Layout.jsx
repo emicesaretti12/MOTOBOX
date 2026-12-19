@@ -227,7 +227,7 @@ export default function Layout() {
             {accionPagina}
             {/* Con una acción propia de la página (ej. Nuevo usuario) el "+" de nuevo lead queda discreto: un solo botón azul por pantalla. */}
             {location.pathname !== '/leads' && <button type="button" className={`topbar-icono ${accionPagina ? '' : 'principal'}`} title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
-            <Link to="/leads?vista=hoy" className="topbar-icono" title="Leads para atender hoy" aria-label="Leads para atender hoy">
+            <Link to="/leads?contacto=hablar_hoy" className="topbar-icono" title="Leads para atender hoy" aria-label="Leads para atender hoy">
               <Bell size={18} />
               {calientes > 0 && <span className="topbar-badge">{calientes > 99 ? '99+' : calientes}</span>}
             </Link>

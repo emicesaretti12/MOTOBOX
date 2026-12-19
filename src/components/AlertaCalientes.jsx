@@ -66,12 +66,12 @@ export default function AlertaCalientes() {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           const l = nuevos[0]
           const titulo = '🔥 Lead caliente'
-          const opciones = { body: `${nombreVisible(l)} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/leads?vista=hoy' } }
+          const opciones = { body: `${nombreVisible(l)} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/leads?contacto=hablar_hoy' } }
           // En la app instalada (Android) las notificaciones tienen que salir por el service worker.
           navigator.serviceWorker?.getRegistration().then((reg) => {
             if (reg) return reg.showNotification(titulo, opciones)
             const n = new Notification(titulo, opciones)
-            n.onclick = () => { window.focus(); navigate('/leads?vista=hoy') }
+            n.onclick = () => { window.focus(); navigate('/leads?contacto=hablar_hoy') }
           }).catch(() => {})
         }
       }
@@ -104,7 +104,7 @@ export default function AlertaCalientes() {
           <BellRing size={14} /> Activar avisos
         </button>
       )}
-      <button className="btn btn-sm btn-primary" onClick={() => navigate('/leads?vista=hoy')}>Atender ahora</button>
+      <button className="btn btn-sm btn-primary" onClick={() => navigate('/leads?contacto=hablar_hoy')}>Atender ahora</button>
     </div>
   )
 }

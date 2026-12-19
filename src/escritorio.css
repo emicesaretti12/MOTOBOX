@@ -131,8 +131,9 @@
   .btn-icon { width: 28px; height: 28px; border-radius: 7px; }
 
   /* Leads: columnas secundarias se esconden cuando falta ancho, así la tabla nunca queda cortada */
-  @media (max-width: 1440px) { .leads-tabla [data-m="presu"], .leads-tabla th:nth-last-child(4) { display: none; } }
-  @media (max-width: 1280px) { .leads-tabla [data-m="origen"] { display: none; } }
+  @media (max-width: 1600px) { .leads-tabla [data-m="presu"], .leads-tabla [data-m="cita"] { display: none; } }
+  @media (max-width: 1400px) { .leads-tabla [data-m="origen"] { display: none; } }
+  @media (max-width: 1200px) { .leads-tabla [data-m="tel"] { display: none; } }
 
   /* ---------- Modales como ventanas ---------- */
   .modal { border-radius: 12px; box-shadow: 0 24px 64px rgba(11, 24, 56, 0.22), 0 0 0 1px rgba(11, 24, 56, 0.06); }
@@ -202,3 +203,23 @@
 .estado-rapido.badge-venta_cerrada { background-color: rgba(14, 159, 98, 0.12); color: #0B7D4D; }
 .estado-rapido.badge-perdido { background-color: rgba(90, 103, 130, 0.12); color: #4A5670; }
 .estado-rapido option { color: var(--e-tinta); background: #fff; }
+
+/* ---------- Leads: botones de "a quién hablarle" y columna de próximo paso ---------- */
+.contacto-chip { display: inline-flex; align-items: center; gap: 7px; }
+.contacto-chip-n {
+  min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: rgba(11, 21, 48, 0.07); font-size: 0.7rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.contacto-chip.activo .contacto-chip-n { background: rgba(255, 255, 255, 0.22); color: #fff; }
+.contacto-chip.hablar_hoy:not(.activo) { color: #C2410C; border-color: rgba(234, 88, 12, 0.45); }
+.contacto-chip.atrasados:not(.activo) { color: #B45309; border-color: rgba(217, 119, 6, 0.4); }
+.contacto-chip.hablados_hoy:not(.activo) { color: #15803d; border-color: rgba(22, 163, 74, 0.4); }
+.paso-pill {
+  display: inline-block; white-space: nowrap; font-size: 0.74rem; font-weight: 600;
+  padding: 3px 9px; border-radius: 999px; line-height: 1.3;
+}
+.paso-pill.rojo { background: rgba(229, 72, 77, 0.12); color: #C62828; }
+.paso-pill.naranja { background: rgba(234, 88, 12, 0.12); color: #C2410C; }
+.paso-pill.ambar { background: rgba(217, 119, 6, 0.12); color: #92400E; }
+.paso-pill.violeta { background: rgba(109, 76, 255, 0.11); color: #5B3FE0; }
+.paso-pill.gris { background: rgba(90, 103, 130, 0.10); color: #4A5670; }

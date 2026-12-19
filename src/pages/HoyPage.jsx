@@ -203,5 +203,5 @@ export function ColaHoy({ leads, setLeads }) {
 
 // La antigua sección "Para vender hoy" ahora es la vista "Para hoy" de Leads (links viejos y avisos siguen andando).
 export default function HoyPage() {
-  return <Navigate to="/leads?vista=hoy" replace />
+  return <Navigate to="/leads?contacto=hablar_hoy" replace />
 }

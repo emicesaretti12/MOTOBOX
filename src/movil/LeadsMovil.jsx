@@ -7,13 +7,15 @@ import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { LEAD_STATUS_LABELS, LEAD_ORIGEN_LABELS } from '../lib/constants'
 import { useLeads } from './datos'
-import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo, Segmentos } from './ui'
-import { ColaHoyMovil } from './HoyMovil'
-import { colaDeHoy } from '../lib/hoy'
+import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo } from './ui'
+import { proximoPaso, hayQueHablarHoy, habladoHoy } from '../lib/hoy'
 import { agruparPorFecha, buscar, cuandoCorto } from './formato'
 
 const FILTROS = [
   { valor: 'todos', texto: 'Todos', f: () => true },
+  { valor: 'hablar_hoy', texto: 'Hablarles hoy', f: (l) => hayQueHablarHoy(l) },
+  { valor: 'atrasados', texto: 'Atrasados', f: (l) => proximoPaso(l).clave === 'atrasado' },
+  { valor: 'hablados_hoy', texto: 'Hablados hoy', f: (l) => habladoHoy(l) },
   { valor: 'alta', texto: 'Prioridad alta', f: (l) => l.prioridad === 'alta' && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) },
   { valor: 'sin_hablar', texto: 'Sin hablar', f: (l) => !yaContactado(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) && !l.duplicado_de },
   { valor: 'hablados', texto: 'Ya hablados', f: (l) => yaContactado(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) },
@@ -28,14 +30,12 @@ const POR_TANDA = 60
 
 export default function LeadsMovil() {
   const navigate = useNavigate()
-  const { leads, error, cargar, actualizarLocal } = useLeads()
-  // Un solo lugar para los leads: "Para hoy" (a quién hablarle ahora) y "Todos".
-  const [params, setParams] = useSearchParams()
-  const vista = params.get('vista') === 'todos' ? 'todos' : 'hoy'
-  const cambiarVista = (v) => setParams((p) => { const n = new URLSearchParams(p); n.set('vista', v); return n }, { replace: true })
-  const paraHoy = useMemo(() => colaDeHoy(leads || []).total, [leads])
+  const { leads, error, cargar } = useLeads()
+  // Los accesos del Inicio llegan con ?contacto=hablar_hoy
+  const [params] = useSearchParams()
   const [texto, setTexto] = useState('')
-  const [filtro, setFiltro] = useState('todos')
+  const [filtro, setFiltro] = useState(() => (FILTROS.some((f) => f.valor === params.get('contacto')) ? params.get('contacto') : 'todos'))
+  const cuenta = useMemo(() => Object.fromEntries(FILTROS.filter((f) => ['hablar_hoy', 'atrasados', 'hablados_hoy', 'sin_hablar'].includes(f.valor)).map((f) => [f.valor, (leads || []).filter(f.f).length])), [leads])
   const [mostrar, setMostrar] = useState(POR_TANDA)
   const [nuevo, setNuevo] = useState(false)
 
@@ -51,13 +51,6 @@ export default function LeadsMovil() {
       onRefrescar={cargar}
       accion={<button className="mv-nav-boton" aria-label="Nuevo lead" onClick={() => setNuevo(true)}><Plus size={26} /></button>}
     >
-      <div className="mv-vistas">
-        <Segmentos opciones={[{ valor: 'hoy', texto: 'Para hoy', n: leads ? paraHoy : null }, { valor: 'todos', texto: 'Todos', n: leads ? leads.length : null }]} valor={vista} onCambio={cambiarVista} />
-      </div>
-
-      {vista === 'hoy' && <ColaHoyMovil leads={leads} error={error} actualizarLocal={actualizarLocal} />}
-
-      {vista === 'todos' && <>
       <div className="mv-buscador">
         <Search size={17} />
         <input type="search" placeholder="Buscar nombre, teléfono o moto" value={texto} onChange={(e) => { setTexto(e.target.value); setMostrar(POR_TANDA) }} />
@@ -65,7 +58,7 @@ export default function LeadsMovil() {
       </div>
       <div className="mv-chips">
         {FILTROS.map((f) => (
-          <button key={f.valor} className={filtro === f.valor ? 'activo' : ''} onClick={() => { setFiltro(f.valor); setMostrar(POR_TANDA) }}>{f.texto}</button>
+          <button key={f.valor} className={filtro === f.valor ? 'activo' : ''} onClick={() => { setFiltro(f.valor); setMostrar(POR_TANDA) }}>{f.texto}{cuenta[f.valor] != null && leads ? ` ${cuenta[f.valor]}` : ''}</button>
         ))}
       </div>
 
@@ -83,7 +76,7 @@ export default function LeadsMovil() {
                 onClick={() => navigate(`/leads/${l.id}`)}
                 izq={<Avatar nombre={l.nombre} />}
                 titulo={nombreVisible(l)}
-                sub={[yaContactado(l) ? '✓ Hablado' : 'Sin hablar', l.modelo_interes, LEAD_ORIGEN_LABELS[l.origen]].filter(Boolean).join(' · ')}
+                sub={[proximoPaso(l).texto || (yaContactado(l) ? '✓ Hablado' : 'Sin hablar'), l.modelo_interes, LEAD_ORIGEN_LABELS[l.origen]].filter(Boolean).join(' · ')}
                 der={<span className="mv-fila-der-col"><span className="mv-hora">{cuandoCorto(l.created_at)}</span><Pastilla tono={TONO_ESTADO[l.estado]}>{LEAD_STATUS_LABELS[l.estado]}</Pastilla></span>}
               />
             ))}
@@ -92,7 +85,6 @@ export default function LeadsMovil() {
       ))}
       {lista.length > mostrar && <button className="mv-mas" onClick={() => setMostrar((n) => n + POR_TANDA)}>Ver más ({lista.length - mostrar})</button>}
       {leads && <p className="mv-pie-lista">{lista.length} {lista.length === 1 ? 'lead' : 'leads'}</p>}
-      </>}
 
       <HojaNuevoLead abierta={nuevo} onCerrar={() => setNuevo(false)} onCreado={(id) => navigate(`/leads/${id}`)} />
     </Pantalla>
