@@ -176,7 +176,8 @@ export function leadDesdeEvento(e: Evento, respuestaAPublicacion = false) {
     telefono,
     origen,
     estado: 'nuevo',
-    prioridad: 'alta',
+    // Escribir no alcanza para ser prioridad alta: eso lo deciden la forma de pago, el DNI o el vendedor.
+    prioridad: 'media',
     sendpulse_contact_id: e.contact_id,
     notas: `Escribió por ${origen === 'whatsapp' ? 'WhatsApp' : 'Instagram'}${anuncio}${primero ? `: "${primero}"` : ''}`,
   }

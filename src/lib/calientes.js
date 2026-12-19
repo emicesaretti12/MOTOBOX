@@ -37,8 +37,18 @@ export function primerMensaje(nombreCliente, vendedor) {
   return `¡Hola${nombre ? ' ' + nombre : ''}! ${quien} 🏍️ Con nosotros te podés llevar tu próxima moto financiada solo con tu DNI.`
 }
 
+// Segundo contacto en adelante: retoma la charla en vez de presentarse de nuevo.
+export function mensajeSeguimiento(l, vendedor) {
+  const nombre = primerNombre(l?.nombre)
+  const yo = primerNombre(vendedor)
+  const modelo = String(l?.modelo_interes || '').trim()
+  const moto = modelo && !/^\d+$/.test(modelo) && !/consultar|no sabe|ningun|^-$/i.test(modelo) ? `la ${modelo}` : 'la moto que consultaste'
+  const opciones = l?.estado_dni === 'aprobado' ? 'Tu crédito ya está aprobado,' : l?.forma_pago === 'contado' ? 'Tengo precio de contado para pasarte,' : 'Te la podés llevar con tarjeta, anticipo + cuotas o con tu DNI,'
+  return `¡Hola${nombre ? ' ' + nombre : ''}! ${yo ? `Soy ${yo}, ` : ''}te escribo de nuevo de MotoBox Córdoba por ${moto} 🏍️ ${opciones} ¿te paso cómo quedaría o querés pasar a verla?`
+}
+
 export function mensajeCaliente(l, vendedor) {
-  return primerMensaje(l?.nombre, vendedor)
+  return yaContactado(l) ? mensajeSeguimiento(l, vendedor) : primerMensaje(l?.nombre, vendedor)
 }
 
 export function linkCaliente(l, vendedor) {

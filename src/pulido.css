@@ -138,7 +138,6 @@ h1, h2, h3 { text-wrap: balance; }
 .usado-card .inventory-card-actions .btn:first-child { flex: 1 1 auto; justify-content: flex-start; }
 .usado-card .usado-estado-select { order: 5; flex: 1 1 100%; min-width: 0; }
 .recuperar .card-header { flex-wrap: wrap; gap: 6px 12px; }
-.recuperar-alternar { margin-left: auto; }
 
 /* Leads (tabla): nombre arriba y etiquetas en una fila que se acomoda sola, en vez de una debajo de la otra. */
 .data-table td[data-m="nombre"] .lead-nombre { display: block; }

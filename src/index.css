@@ -3429,10 +3429,6 @@ body {
 .stat-card-boton:hover { border-color: var(--gray-300, #d4d4d8); }
 .stat-card-boton.activa { border-color: var(--primary, #2563EB); }
 .agenda-lista { margin-bottom: 16px; padding: 12px; }
-.contactar-card.recuperar { box-shadow: inset 3px 0 0 var(--primary), var(--shadow-sm); }
-.contactar-card.recuperar .card-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-.contactar-card.recuperar .card-header h3 { color: var(--primary); }
-.recuperar-acciones { display: flex; gap: 6px; flex-shrink: 0; }
 .alerta-calientes { margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; background: #fff4ed; border: 1px solid #fdba74; }
 .alerta-calientes-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; color: #c2410c; margin-bottom: 6px; }
 .alerta-calientes-titulo .btn-link { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
@@ -3584,3 +3580,14 @@ body {
 .acc-error-tarjeta h1 { font-size: 1.25rem; margin: 0 0 8px; }
 .acc-error-tarjeta p { color: var(--gray-600, #4b5563); margin: 0 0 20px; }
 .acc-error-acciones { display: flex; gap: 8px; justify-content: center; }
+
+/* A quién ya se le habló */
+.contacto-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.contacto-chip { border: 1px solid var(--border, #d1d1d6); background: var(--bg-card, #fff); color: var(--text-secondary, #48484a); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.contacto-chip.activo { background: var(--text-primary, #1c1c1e); border-color: var(--text-primary, #1c1c1e); color: #fff; }
+.contacto-chip.sin_hablar:not(.activo) { color: #b45309; border-color: rgba(217, 119, 6, .45); }
+.contacto-chip.hablados:not(.activo) { color: #15803d; border-color: rgba(22, 163, 74, .4); }
+.contacto-estado { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 6px; padding: 2px 8px; white-space: nowrap; }
+.contacto-estado.hablado { color: #15803d; background: rgba(22, 163, 74, .1); }
+.contacto-estado.sin-hablar { color: #b45309; background: rgba(217, 119, 6, .12); }
+.kanban-card .contacto-estado { margin: 4px 0; }

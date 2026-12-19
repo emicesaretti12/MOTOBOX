@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare } from 'lucide-react'
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
-import ParaRecuperar from '../components/ParaRecuperar'
+import { yaContactado } from '../lib/calientes'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
@@ -51,6 +51,7 @@ export default function LeadsPage() {
   const [filterBcra, setFilterBcra] = useState('')
   const [orden, setOrden] = useState('actividad')
   const [verDuplicados, setVerDuplicados] = useState(false)
+  const [filtroContacto, setFiltroContacto] = useState(() => params.get('contacto') || '')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState(null)
   const [formData, setFormData] = useState(EMPTY_LEAD)
@@ -105,9 +106,25 @@ export default function LeadsPage() {
     if (filterDni && filterDni !== 'sin_dni' && l.estado_dni !== filterDni) return false
     if (filterPrioridad && (l.prioridad || 'media') !== filterPrioridad) return false
     if (filterBcra && l.bcra_resultado !== filterBcra) return false
+    if (filtroContacto === 'sin_hablar' && yaContactado(l)) return false
+    if (filtroContacto === 'hablados' && !yaContactado(l)) return false
     return true
   }).sort((a, b) => orden === 'puntaje' ? (b.puntaje_compra ?? -1) - (a.puntaje_compra ?? -1) : 0),
-  [leads, search, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados])
+  [leads, search, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
+
+  // Para los contadores de "Sin hablar" / "Ya hablados": abiertos y sin duplicados.
+  const abiertos = useMemo(() => leads.filter(l => !l.duplicado_de && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)), [leads])
+  const cuentaSinHablar = abiertos.filter(l => !yaContactado(l)).length
+  const cuentaHablados = abiertos.filter(l => yaContactado(l)).length
+
+  // Abrir el WhatsApp de un lead cuenta como que le escribió: así todos ven a quién ya se le habló.
+  async function marcarHablado(l) {
+    if (yaContactado(l) && l.ultimo_contacto_at && Date.now() - Date.parse(l.ultimo_contacto_at) < 10 * 60e3) return
+    const cambios = { ultimo_contacto_at: new Date().toISOString(), contacto_intentos: (l.contacto_intentos || 0) + 1, ...(l.estado === 'nuevo' ? { estado: 'contactado' } : {}) }
+    setLeads(prev => prev.map(x => x.id === l.id ? { ...x, ...cambios } : x))
+    const { error } = await supabase.from('leads').update(cambios).eq('id', l.id)
+    if (error) addToast('No se pudo marcar como hablado', 'error')
+  }
 
   function openModal(lead) {
     if (lead) {
@@ -229,7 +246,11 @@ export default function LeadsPage() {
 
   return (
     <div>
-      <ParaRecuperar leads={leads} isAdmin={isAdmin} />
+      <div className="contacto-chips" role="group" aria-label="A quién ya se le habló">
+        {[['', 'Todos'], ['sin_hablar', `Sin hablar (${cuentaSinHablar})`], ['hablados', `Ya hablados (${cuentaHablados})`]].map(([v, t]) => (
+          <button key={v || 'todos'} type="button" className={`contacto-chip ${v} ${filtroContacto === v ? 'activo' : ''}`} aria-pressed={filtroContacto === v} onClick={() => setFiltroContacto(v)}>{t}</button>
+        ))}
+      </div>
 
       {/* Filters */}
       <div className="filters-bar">
@@ -307,13 +328,13 @@ export default function LeadsPage() {
               <thead>
                 <tr>
                   {isAdmin && <th style={{ width: 36 }}><input type="checkbox" checked={selected.length === filtered.length && filtered.length > 0} onChange={toggleSelectAll} /></th>}
-                  <th>Nombre</th><th>Teléfono</th><th>Modelo</th><th>Origen</th><th>Estado</th><th>Presupuesto</th>
+                  <th>Nombre</th><th>Contacto</th><th>Teléfono</th><th>Modelo</th><th>Origen</th><th>Estado</th><th>Presupuesto</th>
                   {isAdmin && <th>Vendedor</th>}<th>Cita</th><th>Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 11 : 8}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
+                  <tr><td colSpan={isAdmin ? 12 : 9}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
                 ) : filtered.map(l => (
                   <tr key={l.id} className={`clickable ${selected.includes(l.id) ? 'selected' : ''}`}>
                     {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
@@ -321,6 +342,7 @@ export default function LeadsPage() {
                       <span className="lead-nombre">{l.nombre}</span>
                       <span className="lead-etiquetas"><EtiquetasLead l={l} /></span>
                     </td>
+                    <td data-m="contacto" onClick={() => navigate(`/leads/${l.id}`)}><EstadoContacto l={l} /></td>
                     <td data-m="tel" onClick={() => navigate(`/leads/${l.id}`)}>{l.telefono || '-'}</td>
                     <td data-m="modelo" onClick={() => navigate(`/leads/${l.id}`)}>{l.modelo_interes || '-'}</td>
                     <td data-m="origen" onClick={() => navigate(`/leads/${l.id}`)}>{ORIGEN_LABELS[l.origen] || l.origen}</td>
@@ -330,7 +352,7 @@ export default function LeadsPage() {
                     <td data-m="cita" className="table-cell-secondary" onClick={() => navigate(`/leads/${l.id}`)}>{l.fecha_agenda ? new Date(l.fecha_agenda).toLocaleDateString('es-AR') : '-'}</td>
                     <td data-m="acc">
                       <div className="table-actions" onClick={e => e.stopPropagation()}>
-                        {l.telefono && getWaLink(l.telefono) && <a href={getWaLink(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp"><MessageCircle size={16} /></a>}
+                        {l.telefono && getWaLink(l.telefono) && <a href={getWaLink(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp (queda marcado como hablado)" onClick={() => marcarHablado(l)}><MessageCircle size={16} /></a>}
                         {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar"><Phone size={16} /></a>}
                         <button className="btn-icon" title="Editar" onClick={() => openModal(l)}><Edit size={16} /></button>
                         {isAdmin && <button className="btn-icon danger" title="Eliminar" onClick={() => handleDelete(l.id)}><Trash2 size={16} /></button>}
@@ -359,6 +381,7 @@ export default function LeadsPage() {
                   {items.map(l => (
                     <div key={l.id} className="kanban-card" onClick={() => navigate(`/leads/${l.id}`)}>
                       <div className="kanban-card-name">{l.nombre}</div>
+                      <EstadoContacto l={l} />
                       <EtiquetasLead l={l} />
                       {l.modelo_interes && <div className="kanban-card-model">{l.modelo_interes}</div>}
                       {l.telefono && <div className="kanban-card-meta"><Phone size={11} /> {l.telefono}</div>}
@@ -461,4 +484,23 @@ export default function LeadsPage() {
       )}
     </div>
   )
+}
+
+// Hace cuánto: "hace 5 min", "hace 3 h", "hace 2 días".
+function hace(fecha) {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(fecha)) / 60000))
+  if (m < 60) return `hace ${m} min`
+  const h = Math.round(m / 60)
+  if (h < 24) return `hace ${h} h`
+  const d = Math.round(h / 24)
+  return `hace ${d} ${d === 1 ? 'día' : 'días'}`
+}
+
+// Se ve de un vistazo si alguien ya le habló y cuándo, o hace cuánto espera.
+function EstadoContacto({ l }) {
+  if (yaContactado(l)) {
+    const cuando = l.ultimo_contacto_at || l.caliente_atendido_at
+    return <span className="contacto-estado hablado" title="Alguien del equipo ya le habló">✓ Hablado{cuando ? ` ${hace(cuando)}` : ''}</span>
+  }
+  return <span className="contacto-estado sin-hablar" title="Nadie le habló todavía">Sin hablar · espera {hace(l.created_at).replace('hace ', '')}</span>
 }

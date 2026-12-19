@@ -34,7 +34,7 @@ describe('cola de hoy', () => {
     })
   })
 
-  it('entran los de prioridad alta, los listos para comprar y todos los nuevos sin contactar', () => {
+  it('la prioridad ya no decide: entran los listos, los nuevos sin contactar y los seguimientos de quien ya habló', () => {
     const alta = L({ forma_pago: 'contado', caliente_at: hace(5), created_at: hace(5) })
     const media = L({ prioridad: 'media', estado: 'contactado', proximo_contacto_at: hace(1) })
     const baja = L({ prioridad: 'baja', fecha_agenda: en(1) })
@@ -43,7 +43,7 @@ describe('cola de hoy', () => {
     const contactadoMedia = L({ prioridad: 'media', ultimo_contacto_at: hace(2) })
     const contadoBaja = L({ prioridad: 'baja', estado: 'contactado', forma_pago: 'contado', created_at: hace(48), ultimo_contacto_at: hace(30) })
     expect(claves([alta, media, baja, sin, nuevoMedia, contactadoMedia, contadoBaja])).toEqual({
-      citas: [baja.id], calientes: [alta.id, contadoBaja.id], nuevos: [nuevoMedia.id],
+      citas: [baja.id], calientes: [alta.id, contadoBaja.id], nuevos: [nuevoMedia.id], volver: [media.id, sin.id],
     })
   })
 

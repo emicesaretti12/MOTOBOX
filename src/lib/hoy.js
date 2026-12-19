@@ -79,7 +79,8 @@ export function colaDeHoy(leads, ahora = new Date()) {
   const hoy0 = inicioDelDia(ahora)
   const finHoy = hoy0 + DIA
   // Prioridad alta, todo lead nuevo sin contactar y todo el que esté listo para comprar.
-  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (l.prioridad === 'alta' || sinContactar(l, ahora) || esListo(l)))
+  // La prioridad alta la ponía el bot a casi todos: ya no alcanza para entrar a la cola.
+  const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (!!l.caliente_at || sinContactar(l, ahora) || esListo(l) || !!l.fecha_agenda || !!l.proximo_contacto_at || contactado(l)))
   // Quedó para más adelante: el vendedor cargó una fecha futura, o le habló hoy y le toca mañana.
   const pospuesto = (l) => { const p = proximoEfectivo(l); return p != null && p >= finHoy }
   const usados = new Set()

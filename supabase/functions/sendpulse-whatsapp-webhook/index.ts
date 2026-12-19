@@ -339,7 +339,8 @@ Deno.serve(async (req) => {
     const campos: Record<string, unknown> = {
       forma_pago: formaPago ?? null,
       // Un no apto que ofrece anticipo no se descarta: sigue en media para ofrecerle otra opción.
-      prioridad: formaPago === 'contado' || formaPago === 'tarjeta' || alertaDni || precalif?.resultado === 'apto'
+      // Un DNI mal escrito no es prioridad alta: queda en media con el aviso para pedirlo de nuevo.
+      prioridad: formaPago === 'contado' || formaPago === 'tarjeta' || precalif?.resultado === 'apto'
         ? 'alta'
         : noApto && !anticipo ? 'baja' : 'media',
       sendpulse_contact_id: contactId ?? undefined,
