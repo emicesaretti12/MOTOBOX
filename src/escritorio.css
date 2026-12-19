@@ -131,9 +131,14 @@
   .btn-icon { width: 28px; height: 28px; border-radius: 7px; }
 
   /* Leads: columnas secundarias se esconden cuando falta ancho, así la tabla nunca queda cortada */
-  @media (max-width: 1600px) { .leads-tabla [data-m="presu"], .leads-tabla [data-m="cita"] { display: none; } }
-  @media (max-width: 1400px) { .leads-tabla [data-m="origen"] { display: none; } }
-  @media (max-width: 1200px) { .leads-tabla [data-m="tel"] { display: none; } }
+  @media (max-width: 1700px) { .leads-tabla [data-m="presu"], .leads-tabla [data-m="cita"], .leads-tabla [data-m="origen"] { display: none; } }
+  @media (max-width: 1500px) { .leads-tabla [data-m="tel"] { display: none; } }
+  @media (max-width: 1250px) { .leads-tabla [data-m="contacto"] { display: none; } }
+  /* Las acciones (WhatsApp, llamar, anotar) quedan siempre a la vista, pegadas a la derecha */
+  .leads-tabla th[data-m="acc"], .leads-tabla td[data-m="acc"] { position: sticky; right: 0; background: #fff; box-shadow: -8px 0 8px -8px rgba(11, 24, 56, 0.12); }
+  .leads-tabla th[data-m="acc"] { background: var(--e-cabecera-tabla); }
+  .leads-tabla tbody tr:hover td[data-m="acc"] { background: #F1F5FE; }
+  .leads-tabla .lead-etiquetas { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; max-width: 260px; }
 
   /* ---------- Modales como ventanas ---------- */
   .modal { border-radius: 12px; box-shadow: 0 24px 64px rgba(11, 24, 56, 0.22), 0 0 0 1px rgba(11, 24, 56, 0.06); }
