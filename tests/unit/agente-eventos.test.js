@@ -58,7 +58,7 @@ describe('lead apenas escribe', () => {
   const base = { canal: 'whatsapp', tipo: 'mensaje_entrante', autor: 'cliente', contact_id: 'c1', telefono: '5493511234567', nombre: 'Juan', texto: 'Hola, precio de la wave?', anuncio_id: null, anuncio_titulo: 'Motos 110', ctwa_clid: null }
   it('arma el lead con lo que hay', () => {
     expect(leadDesdeEvento(base)).toEqual({
-      nombre: 'Juan', telefono: '5493511234567', origen: 'whatsapp', estado: 'nuevo', prioridad: 'alta', sendpulse_contact_id: 'c1',
+      nombre: 'Juan', telefono: '5493511234567', origen: 'whatsapp', estado: 'nuevo', prioridad: 'media', sendpulse_contact_id: 'c1',
       notas: 'Escribió por WhatsApp (anuncio: Motos 110): "Hola, precio de la wave?"',
     })
   })
