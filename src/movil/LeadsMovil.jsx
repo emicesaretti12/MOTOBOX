@@ -1,13 +1,15 @@
 import { nombreVisible, yaContactado } from '../lib/calientes'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Plus, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { LEAD_STATUS_LABELS, LEAD_ORIGEN_LABELS } from '../lib/constants'
 import { useLeads } from './datos'
-import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo } from './ui'
+import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo, Segmentos } from './ui'
+import { ColaHoyMovil } from './HoyMovil'
+import { colaDeHoy } from '../lib/hoy'
 import { agruparPorFecha, buscar, cuandoCorto } from './formato'
 
 const FILTROS = [
@@ -26,7 +28,12 @@ const POR_TANDA = 60
 
 export default function LeadsMovil() {
   const navigate = useNavigate()
-  const { leads, error, cargar } = useLeads()
+  const { leads, error, cargar, actualizarLocal } = useLeads()
+  // Un solo lugar para los leads: "Para hoy" (a quién hablarle ahora) y "Todos".
+  const [params, setParams] = useSearchParams()
+  const vista = params.get('vista') === 'todos' ? 'todos' : 'hoy'
+  const cambiarVista = (v) => setParams((p) => { const n = new URLSearchParams(p); n.set('vista', v); return n }, { replace: true })
+  const paraHoy = useMemo(() => colaDeHoy(leads || []).total, [leads])
   const [texto, setTexto] = useState('')
   const [filtro, setFiltro] = useState('todos')
   const [mostrar, setMostrar] = useState(POR_TANDA)
@@ -44,6 +51,13 @@ export default function LeadsMovil() {
       onRefrescar={cargar}
       accion={<button className="mv-nav-boton" aria-label="Nuevo lead" onClick={() => setNuevo(true)}><Plus size={26} /></button>}
     >
+      <div className="mv-vistas">
+        <Segmentos opciones={[{ valor: 'hoy', texto: 'Para hoy', n: leads ? paraHoy : null }, { valor: 'todos', texto: 'Todos', n: leads ? leads.length : null }]} valor={vista} onCambio={cambiarVista} />
+      </div>
+
+      {vista === 'hoy' && <ColaHoyMovil leads={leads} error={error} actualizarLocal={actualizarLocal} />}
+
+      {vista === 'todos' && <>
       <div className="mv-buscador">
         <Search size={17} />
         <input type="search" placeholder="Buscar nombre, teléfono o moto" value={texto} onChange={(e) => { setTexto(e.target.value); setMostrar(POR_TANDA) }} />
@@ -78,6 +92,7 @@ export default function LeadsMovil() {
       ))}
       {lista.length > mostrar && <button className="mv-mas" onClick={() => setMostrar((n) => n + POR_TANDA)}>Ver más ({lista.length - mostrar})</button>}
       {leads && <p className="mv-pie-lista">{lista.length} {lista.length === 1 ? 'lead' : 'leads'}</p>}
+      </>}
 
       <HojaNuevoLead abierta={nuevo} onCerrar={() => setNuevo(false)} onCreado={(id) => navigate(`/leads/${id}`)} />
     </Pantalla>

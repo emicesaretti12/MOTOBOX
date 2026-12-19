@@ -1,0 +1,204 @@
+/* =====================================================================
+   ESCRITORIO — última capa, solo en computadora (más de 900 px).
+   Que el CRM se sienta una app instalada y no una página web:
+   marco gris claro (menú + barra de herramientas) y un lienzo blanco donde vive el trabajo,
+   filas compactas como en una planilla, sin animaciones de entrada y acciones que aparecen al pasar el mouse.
+   El celular usa su propia app (src/movil) y no toma nada de acá.
+   ===================================================================== */
+
+:root {
+  --e-marco: #E9EDF3;
+  --e-marco-hover: rgba(11, 21, 48, 0.06);
+  --e-linea: #D8DEE8;
+  --e-linea-suave: #EEF1F6;
+  --e-tinta: #0B1530;
+  --e-tinta-2: #55627C;
+  --e-tinta-3: #8A96AD;
+  --e-seleccion: rgba(31, 91, 255, 0.08);
+  --e-cabecera-tabla: #F7F9FC;
+}
+
+@media (min-width: 901px) {
+  :root { --sidebar-width: 228px; --header-height: 52px; }
+  body { background: var(--e-marco); }
+
+  /* ---------- Menú lateral: parte del marco de la ventana ---------- */
+  .sidebar {
+    background: var(--e-marco);
+    border-right: 0;
+    box-shadow: none;
+  }
+  .sidebar-brand { padding: 12px 16px 6px; border-bottom: 0; min-height: var(--header-height); display: flex; align-items: center; }
+  .sidebar .k-logo .k-logo-nombre { color: var(--e-tinta); font-size: 0.86rem; letter-spacing: 0.2em; }
+  .sidebar .k-logo .k-logo-cuenta { color: var(--e-tinta-2); margin-top: 4px; }
+  .sidebar .k-logo-icono { width: 30px; height: 30px; }
+  .sidebar-nav { padding: 4px 10px 10px; }
+  .sidebar-section-label {
+    color: var(--e-tinta-3); text-transform: none; letter-spacing: 0;
+    font-size: 0.72rem; font-weight: 600; padding: 14px 10px 4px;
+  }
+  .sidebar-link {
+    color: #26314D; height: 30px; padding: 0 10px; gap: 10px; margin: 1px 0;
+    border-radius: 7px; font-size: 0.83rem; font-weight: 500;
+    transition: background-color 120ms ease, color 120ms ease;
+  }
+  .sidebar-link svg { width: 16px; height: 16px; opacity: 0.7; }
+  .sidebar-link:hover { background: var(--e-marco-hover); color: var(--e-tinta); }
+  .sidebar-link:active { transform: none; }
+  .sidebar-link.active {
+    background: #fff; color: var(--e-tinta); font-weight: 600;
+    box-shadow: 0 1px 2px rgba(11, 24, 56, 0.08), 0 0 0 1px rgba(11, 24, 56, 0.05);
+  }
+  .sidebar-link.active svg { opacity: 1; color: var(--k-azul); }
+  .sidebar-link.active::before { display: none; }
+  .sidebar-badge { height: 18px; min-width: 20px; font-size: 0.66rem; background: #E5484D; }
+  .sidebar-footer { border-top: 1px solid var(--e-linea); padding: 8px 10px 10px; }
+  .sidebar-user { background: transparent; padding: 6px; border-radius: 8px; }
+  .sidebar-user:hover { background: var(--e-marco-hover); }
+  .sidebar-user-avatar { width: 28px !important; height: 28px !important; border-radius: 8px !important; font-size: 0.7rem !important; }
+  .sidebar-user-name { color: var(--e-tinta); font-size: 0.8rem; }
+  .sidebar-user-role { color: var(--e-tinta-2); font-size: 0.7rem; }
+  .sidebar-plegar { color: var(--e-tinta-3); }
+
+  /* Menú plegado: mismos colores claros */
+  .app-layout.plegado { --sidebar-width: 64px; }
+  .app-layout.plegado .sidebar-brand { padding: 12px 0 6px; justify-content: center; }
+  .app-layout.plegado .sidebar-nav { padding: 4px 10px; }
+  .app-layout.plegado .sidebar-seccion + .sidebar-seccion { border-top-color: var(--e-linea); }
+
+  /* ---------- Barra de herramientas: mismo marco, sin línea ni desenfoque ---------- */
+  .main-content { background: var(--e-marco); }
+  .topbar {
+    height: var(--header-height); padding: 0 12px 0 6px; gap: 12px;
+    background: var(--e-marco); -webkit-backdrop-filter: none; backdrop-filter: none;
+    border-bottom: 0; box-shadow: none;
+  }
+  .topbar-title { font-size: 0.95rem; min-width: 180px; color: var(--e-tinta); }
+  .topbar-busqueda {
+    height: 32px; max-width: 440px; margin: 0 auto; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.72); border: 1px solid var(--e-linea); color: var(--e-tinta-2); font-size: 0.82rem;
+  }
+  .topbar-busqueda:hover { background: #fff; border-color: #C5CEDC; }
+  .topbar-actions { gap: 4px; min-width: 180px; justify-content: flex-end; }
+  .topbar-icono { width: 32px; height: 32px; border-radius: 8px; background: transparent; border-color: transparent; color: var(--e-tinta-2); }
+  .topbar-icono:hover { background: var(--e-marco-hover); border-color: transparent; color: var(--e-tinta); }
+  .topbar-icono.principal { background: var(--k-azul); border-color: var(--k-azul); color: #fff; }
+  .topbar-badge { border-color: var(--e-marco); background: #E5484D; }
+  /* El usuario ya está abajo en el menú: arriba sobraba. */
+  .topbar-usuario { display: none; }
+
+  /* ---------- Lienzo: la hoja blanca donde se trabaja ---------- */
+  .page-content {
+    background: #fff;
+    margin: 0 10px 10px 0;
+    border: 1px solid var(--e-linea);
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(11, 24, 56, 0.05);
+    padding: 22px 28px 40px;
+    min-height: calc(100vh - var(--header-height) - 10px);
+  }
+  .app-layout.plegado .page-content { margin-left: 0; }
+  /* Una app de escritorio no anima cada pantalla al entrar */
+  .page-content > div, .k-pagina { animation: none; }
+
+  /* ---------- Tarjetas y números: planos, sin saltos al pasar el mouse ---------- */
+  .card { border-radius: 10px; box-shadow: none; border-color: var(--e-linea); }
+  .card:hover { box-shadow: none; }
+  .card-header { padding: 12px 16px; }
+  .stat-card:hover, .stat-card-boton:hover { transform: none; box-shadow: none; border-color: #C5CEDC; }
+
+  /* ---------- Controles al tamaño de escritorio ---------- */
+  .btn { height: 32px; border-radius: 8px; font-size: 0.82rem; }
+  .btn-sm { height: 28px; }
+  .filter-select, .filter-date { height: 32px; border-radius: 8px; font-size: 0.82rem; border-color: var(--e-linea); }
+  .search-input-wrap input { height: 32px; border-radius: 8px; font-size: 0.84rem; border-color: var(--e-linea); }
+  .form-input { border-radius: 8px; border-color: var(--e-linea); }
+  .btn:active:not(:disabled), .quick-action:active:not(:disabled) { transform: none; }
+
+  /* ---------- Tablas como planilla: filas compactas, acciones al pasar el mouse ---------- */
+  .data-table thead th {
+    background: var(--e-cabecera-tabla); color: var(--e-tinta-2);
+    font-size: 0.72rem; font-weight: 600; text-transform: none; letter-spacing: 0;
+    padding: 8px 12px; border-bottom: 1px solid var(--e-linea);
+  }
+  .data-table tbody td { padding: 8px 12px; font-size: 0.84rem; border-bottom-color: var(--e-linea-suave); vertical-align: middle; }
+  .data-table tbody tr, .data-table tbody tr.clickable { transition: background-color 80ms ease; }
+  .data-table tbody tr:hover, .data-table tbody tr.clickable:hover { background: var(--e-seleccion); }
+  .data-table tbody tr.selected, .data-table tbody tr.selected:hover { background: rgba(31, 91, 255, 0.12); }
+  .data-table .table-actions { opacity: 0; transition: opacity 100ms ease; }
+  .data-table tbody tr:hover .table-actions, .data-table tbody tr:focus-within .table-actions { opacity: 1; }
+  @media (hover: none) { .data-table .table-actions { opacity: 1; } }
+  .btn-icon { width: 28px; height: 28px; border-radius: 7px; }
+
+  /* Leads: columnas secundarias se esconden cuando falta ancho, así la tabla nunca queda cortada */
+  @media (max-width: 1440px) { .leads-tabla [data-m="presu"], .leads-tabla th:nth-last-child(4) { display: none; } }
+  @media (max-width: 1280px) { .leads-tabla [data-m="origen"] { display: none; } }
+
+  /* ---------- Modales como ventanas ---------- */
+  .modal { border-radius: 12px; box-shadow: 0 24px 64px rgba(11, 24, 56, 0.22), 0 0 0 1px rgba(11, 24, 56, 0.06); }
+  .modal-overlay { background: rgba(11, 21, 48, 0.28); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ---------- Instalada como app: la barra de herramientas es la barra de título ---------- */
+@media (min-width: 901px) and (display-mode: window-controls-overlay) {
+  .topbar {
+    -webkit-app-region: drag; app-region: drag;
+    padding-left: max(6px, env(titlebar-area-x, 0px));
+    padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px);
+  }
+  .topbar button, .topbar a, .topbar input, .topbar kbd { -webkit-app-region: no-drag; app-region: no-drag; }
+  .sidebar-brand { -webkit-app-region: drag; app-region: drag; }
+  .sidebar-brand a { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+
+/* ---------- Leads: filtros secundarios en un menú desplegable ---------- */
+.filtros-mas { position: relative; }
+.filtros-mas > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 32px; }
+.filtros-mas > summary::-webkit-details-marker { display: none; }
+.filtros-mas[open] > summary { background: var(--e-seleccion); border-color: rgba(31, 91, 255, 0.35); color: var(--k-azul); }
+.filtros-mas-cuenta {
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--k-azul); color: #fff;
+  font-size: 0.66rem; font-weight: 700; display: inline-grid; place-items: center; font-variant-numeric: tabular-nums;
+}
+.filtros-mas-panel {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: 260px;
+  display: grid; gap: 8px; padding: 12px; background: #fff; border-radius: 10px;
+  border: 1px solid var(--e-linea); box-shadow: 0 12px 32px rgba(11, 24, 56, 0.14);
+}
+.filtros-mas-panel .filter-select { width: 100%; }
+.filtros-mas-panel .btn-ghost { justify-self: start; }
+@media (max-width: 900px) { .filtros-mas-panel { position: static; width: auto; box-shadow: none; margin-top: 8px; } }
+
+/* ---------- Leads: una sola sección con dos vistas ---------- */
+.leads-vistas {
+  display: inline-flex; gap: 2px; padding: 3px; margin-bottom: 16px;
+  background: var(--e-marco); border-radius: 10px;
+}
+.leads-vista {
+  display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px;
+  border: 0; border-radius: 8px; background: transparent; cursor: pointer;
+  font: inherit; font-size: 0.86rem; font-weight: 600; color: var(--e-tinta-2);
+}
+.leads-vista:hover { color: var(--e-tinta); }
+.leads-vista.activa { background: #fff; color: var(--e-tinta); box-shadow: 0 1px 2px rgba(11, 24, 56, 0.1), 0 0 0 1px rgba(11, 24, 56, 0.04); }
+.leads-vista-n {
+  min-width: 22px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-grid; place-items: center;
+  background: rgba(11, 21, 48, 0.07); color: var(--e-tinta-2); font-size: 0.72rem; font-variant-numeric: tabular-nums;
+}
+.leads-vista.activa .leads-vista-n { background: var(--k-azul); color: #fff; }
+
+/* Estado editable desde la lista: se ve como la etiqueta de siempre, pero es un selector */
+.estado-rapido {
+  appearance: none; -webkit-appearance: none; border: 1px solid transparent; cursor: pointer;
+  font: inherit; font-size: 0.74rem; font-weight: 600; line-height: 1; height: 24px;
+  padding: 0 22px 0 9px; border-radius: 999px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 7px center;
+}
+.estado-rapido:hover { border-color: rgba(11, 21, 48, 0.18); }
+.estado-rapido.badge-nuevo { background-color: rgba(31, 91, 255, 0.10); color: #1748D6; }
+.estado-rapido.badge-contactado { background-color: rgba(217, 119, 6, 0.12); color: #B45309; }
+.estado-rapido.badge-en_negociacion { background-color: rgba(109, 76, 255, 0.11); color: #5B3FE0; }
+.estado-rapido.badge-venta_cerrada { background-color: rgba(14, 159, 98, 0.12); color: #0B7D4D; }
+.estado-rapido.badge-perdido { background-color: rgba(90, 103, 130, 0.12); color: #4A5670; }
+.estado-rapido option { color: var(--e-tinta); background: #fff; }

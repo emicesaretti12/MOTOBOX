@@ -1,17 +1,13 @@
-import { useEffect, useMemo, useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { supabase, traerTodos } from '../lib/supabase'
+import { useMemo, useState } from 'react'
+import { useNavigate, Navigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import RegistrarVenta from '../components/RegistrarVenta'
-import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { colaDeHoy, avanceDeHoy, resultadoContacto, comoPaga, asunto, MOTIVOS_PERDIDO, INTENTOS_MAXIMOS } from '../lib/hoy'
 import { linkCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, textoListo } from '../lib/calientes'
 import { MessageCircle, Phone, Check, PhoneOff, CalendarPlus, Clock, XCircle, PartyPopper, BadgeCheck } from 'lucide-react'
 
-const CAMPOS = 'id, nombre, telefono, notas, created_at, modelo_interes, forma_pago, anticipo, usada_detalle, monto_aprobado, bcra_resultado, estado_dni, estado, origen, prioridad, clasificacion_motivo, puntaje_compra, updated_at, ' +
-  'fecha_agenda, caliente_at, caliente_atendido_at, caliente_motivo, dni_actualizado_at, duplicado_de, ' +
-  'proximo_contacto_at, ultimo_contacto_at, contacto_intentos, vendedor_asignado, vendedor:profiles!vendedor_asignado(full_name)'
 const POR_TANDA = 15
 
 function hace(fecha) {
@@ -118,34 +114,16 @@ function Fila({ lead, clave, isAdmin, vendedor, onResultado, onVenta, guardando 
   )
 }
 
-export default function HoyPage() {
+// La cola de "Para hoy". Vive dentro de Leads y usa la MISMA lista de leads que la tabla (una sola fuente):
+// lo que se anota acá se ve al instante en "Todos los leads" y al revés.
+export function ColaHoy({ leads, setLeads }) {
   const { profile, isAdmin } = useAuth()
   const { addToast } = useToast()
-  const [leads, setLeads] = useState(null)
-  const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(null)
   const [pestana, setPestana] = useState(null)
   const [mostrar, setMostrar] = useState(POR_TANDA)
   const [soloMios, setSoloMios] = useState(false)
   const [venta, setVenta] = useState(null)
-
-  const cargar = useCallback(async () => {
-    if (!profile?.id) return
-    const { data, error: e } = await traerTodos(() => {
-      let q = supabase.from('leads').select(CAMPOS)
-        .in('estado', ['nuevo', 'contactado', 'en_negociacion'])
-        .is('duplicado_de', null)
-        .order('id')
-      if (!isAdmin) q = q.eq('vendedor_asignado', profile.id)
-      return q
-    })
-    if (e) { setError('No se pudo cargar la lista. Revisá la conexión y recargá la página.'); return }
-    setError(null)
-    setLeads(data || [])
-  }, [profile?.id, isAdmin])
-
-  useEffect(() => { cargar() }, [cargar])
-  useRefrescoAuto(() => cargar(), 60000)
 
   const visibles = useMemo(() => (soloMios ? (leads || []).filter((l) => l.vendedor_asignado === profile?.id) : leads || []), [leads, soloMios, profile?.id])
   const cola = useMemo(() => colaDeHoy(visibles), [visibles])
@@ -167,12 +145,9 @@ export default function HoyPage() {
     return true
   }
 
-  if (error) return <div className="card"><div className="card-body">{error}</div></div>
-  if (leads === null) return <div className="spinner-overlay"><div className="spinner" /></div>
-
   return (
     <div className="hoy">
-      {venta && <RegistrarVenta lead={venta} onClose={() => setVenta(null)} onGuardada={() => { setLeads((prev) => (prev || []).filter((l) => l.id !== venta.id)); setVenta(null) }} />}
+      {venta && <RegistrarVenta lead={venta} onClose={() => setVenta(null)} onGuardada={() => { setLeads((prev) => (prev || []).map((l) => (l.id === venta.id ? { ...l, estado: 'venta_cerrada' } : l))); setVenta(null) }} />}
       <div className="hoy-resumen">
         <div className="hoy-numero pendientes"><strong>{cola.total}</strong><span>para contactar</span></div>
         <div className="hoy-numero"><strong>{avance.contactados}</strong><span>contactados hoy</span></div>
@@ -224,4 +199,9 @@ export default function HoyPage() {
       )}
     </div>
   )
+}
+
+// La antigua sección "Para vender hoy" ahora es la vista "Para hoy" de Leads (links viejos y avisos siguen andando).
+export default function HoyPage() {
+  return <Navigate to="/leads?vista=hoy" replace />
 }

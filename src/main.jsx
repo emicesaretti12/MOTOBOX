@@ -5,6 +5,7 @@ import './index.css'
 import './movil.css'
 import './kyrios.css'
 import './pulido.css'
+import './escritorio.css'
 import './actualizarApp'
 import './sinZoom'
 

@@ -3,11 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase, traerTodos } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
-import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare } from 'lucide-react'
+import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare, SlidersHorizontal } from 'lucide-react'
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
 import { yaContactado, nombreVisible } from '../lib/calientes'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
+import { colaDeHoy } from '../lib/hoy'
+import { ColaHoy } from './HoyPage'
+import RegistrarVenta from '../components/RegistrarVenta'
 
 const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const ORIGEN_LABELS = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', presencial: 'Presencial', referido: 'Referido', otro: 'Otro' }
@@ -39,7 +42,12 @@ export default function LeadsPage() {
   const [vendedores, setVendedores] = useState([])
   const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState('table')
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  // Una sola sección de leads con dos vistas: "Para hoy" (a quién hablarle ahora) y "Todos los leads" (la base completa).
+  // Las dos usan la misma lista: lo que se cambia en una se ve en la otra al instante.
+  const vista = params.get('vista') || (params.get('q') ? 'todos' : 'hoy')
+  function cambiarVista(v) { setParams((p) => { const n = new URLSearchParams(p); n.set('vista', v); return n }, { replace: true }) }
+  const [venta, setVenta] = useState(null)
   const [search, setSearch] = useState(() => params.get('q') || '')
   // La búsqueda de la barra de arriba llega como ?q=
   useEffect(() => { const q = params.get('q'); if (q != null) setSearch(q) }, [params])
@@ -51,6 +59,21 @@ export default function LeadsPage() {
   const [filterBcra, setFilterBcra] = useState('')
   const [orden, setOrden] = useState('actividad')
   const [verDuplicados, setVerDuplicados] = useState(false)
+  // Filtros secundarios agrupados en un solo botón: cuántos están puestos y cómo sacarlos todos.
+  const filtrosActivos = [filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra].filter(Boolean).length + (verDuplicados ? 1 : 0)
+  // El panel de filtros se cierra al hacer clic afuera o con Escape, como un menú de escritorio.
+  useEffect(() => {
+    const cerrar = (e) => {
+      const d = document.querySelector('details.filtros-mas[open]')
+      if (d && (e.key === 'Escape' || (e.type === 'mousedown' && !d.contains(e.target)))) d.open = false
+    }
+    document.addEventListener('mousedown', cerrar)
+    document.addEventListener('keydown', cerrar)
+    return () => { document.removeEventListener('mousedown', cerrar); document.removeEventListener('keydown', cerrar) }
+  }, [])
+  function limpiarFiltros() {
+    setFilterEstado(''); setFilterOrigen(''); setFilterVendedor(''); setFilterDni(''); setFilterPrioridad(''); setFilterBcra(''); setVerDuplicados(false)
+  }
   const [filtroContacto, setFiltroContacto] = useState(() => params.get('contacto') || '')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState(null)
@@ -116,6 +139,8 @@ export default function LeadsPage() {
   const abiertos = useMemo(() => leads.filter(l => !l.duplicado_de && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)), [leads])
   const cuentaSinHablar = abiertos.filter(l => !yaContactado(l)).length
   const cuentaHablados = abiertos.filter(l => yaContactado(l)).length
+  const paraHoy = useMemo(() => colaDeHoy(leads).total, [leads])
+  const totalLeads = useMemo(() => leads.filter(l => !l.duplicado_de).length, [leads])
 
   // Abrir el WhatsApp de un lead cuenta como que le escribió: así todos ven a quién ya se le habló.
   async function marcarHablado(l) {
@@ -124,6 +149,17 @@ export default function LeadsPage() {
     setLeads(prev => prev.map(x => x.id === l.id ? { ...x, ...cambios } : x))
     const { error } = await supabase.from('leads').update(cambios).eq('id', l.id)
     if (error) addToast('No se pudo marcar como hablado', 'error')
+  }
+
+  // Cambiar el estado desde la lista, sin abrir la ficha. "Venta cerrada" abre el registro de la venta.
+  async function cambiarEstado(l, estado) {
+    if (estado === l.estado) return
+    if (estado === 'venta_cerrada') { setVenta(l); return }
+    const previo = l.estado
+    setLeads(prev => prev.map(x => x.id === l.id ? { ...x, estado } : x))
+    const { error } = await supabase.from('leads').update({ estado }).eq('id', l.id)
+    if (error) { setLeads(prev => prev.map(x => x.id === l.id ? { ...x, estado: previo } : x)); addToast('No se pudo cambiar el estado', 'error'); return }
+    addToast(`${nombreVisible(l)}: ${STATUS_LABELS[estado].toLowerCase()}`, 'success')
   }
 
   function openModal(lead) {
@@ -245,7 +281,20 @@ export default function LeadsPage() {
   if (loading) return <div className="spinner-overlay"><div className="spinner" /></div>
 
   return (
-    <div>
+    <div className="leads-pagina">
+      {venta && <RegistrarVenta lead={venta} onClose={() => setVenta(null)} onGuardada={() => { setLeads(prev => prev.map(x => x.id === venta.id ? { ...x, estado: 'venta_cerrada' } : x)); setVenta(null) }} />}
+      <div className="leads-vistas" role="tablist" aria-label="Vista de leads">
+        <button type="button" role="tab" aria-selected={vista === 'hoy'} className={`leads-vista ${vista === 'hoy' ? 'activa' : ''}`} onClick={() => cambiarVista('hoy')}>
+          Para hoy <span className="leads-vista-n">{paraHoy}</span>
+        </button>
+        <button type="button" role="tab" aria-selected={vista === 'todos'} className={`leads-vista ${vista === 'todos' ? 'activa' : ''}`} onClick={() => cambiarVista('todos')}>
+          Todos los leads <span className="leads-vista-n">{totalLeads}</span>
+        </button>
+      </div>
+
+      {vista === 'hoy' && <ColaHoy leads={leads} setLeads={setLeads} />}
+
+      {vista === 'todos' && <>
       <div className="contacto-chips" role="group" aria-label="A quién ya se le habló">
         {[['', 'Todos'], ['sin_hablar', `Sin hablar (${cuentaSinHablar})`], ['hablados', `Ya hablados (${cuentaHablados})`]].map(([v, t]) => (
           <button key={v || 'todos'} type="button" className={`contacto-chip ${v} ${filtroContacto === v ? 'activo' : ''}`} aria-pressed={filtroContacto === v} onClick={() => setFiltroContacto(v)}>{t}</button>
@@ -258,38 +307,44 @@ export default function LeadsPage() {
           <Search size={16} />
           <input placeholder="Buscar nombre, teléfono o modelo..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <select className="filter-select" value={filterEstado} onChange={e => setFilterEstado(e.target.value)}>
-          <option value="">Todos los estados</option>
-          {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="filter-select" value={filterOrigen} onChange={e => setFilterOrigen(e.target.value)}>
-          <option value="">Todo origen</option>
-          {Object.entries(ORIGEN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <select className="filter-select" value={filterDni} onChange={e => setFilterDni(e.target.value)}>
-          <option value="">Todo DNI</option>
-          {Object.entries(ESTADO_DNI_LABELS).map(([k, v]) => <option key={k} value={k}>DNI {v.toLowerCase()}</option>)}
-          <option value="sin_dni">Sin DNI</option>
-        </select>
-        <select className="filter-select" value={filterPrioridad} onChange={e => setFilterPrioridad(e.target.value)}>
-          <option value="">Toda prioridad</option>
-          {Object.entries(PRIORIDAD_LABELS).map(([k, v]) => <option key={k} value={k}>Prioridad {v.toLowerCase()}</option>)}
-        </select>
-        <select className="filter-select" value={filterBcra} onChange={e => setFilterBcra(e.target.value)}>
-          <option value="">Todo BCRA</option>
-          {Object.entries(BCRA_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        {isAdmin && (
-          <select className="filter-select" value={filterVendedor} onChange={e => setFilterVendedor(e.target.value)}>
-            <option value="">Todos los vendedores</option>
-            {vendedores.map(v => <option key={v.id} value={v.id}>{v.full_name}</option>)}
-          </select>
-        )}
+        <details className="filtros-mas">
+          <summary className="btn btn-secondary btn-sm"><SlidersHorizontal size={14} /> Filtros{filtrosActivos > 0 && <span className="filtros-mas-cuenta">{filtrosActivos}</span>}</summary>
+          <div className="filtros-mas-panel">
+            <select className="filter-select" value={filterEstado} onChange={e => setFilterEstado(e.target.value)}>
+              <option value="">Todos los estados</option>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select className="filter-select" value={filterOrigen} onChange={e => setFilterOrigen(e.target.value)}>
+              <option value="">Todo origen</option>
+              {Object.entries(ORIGEN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            <select className="filter-select" value={filterDni} onChange={e => setFilterDni(e.target.value)}>
+              <option value="">Todo DNI</option>
+              {Object.entries(ESTADO_DNI_LABELS).map(([k, v]) => <option key={k} value={k}>DNI {v.toLowerCase()}</option>)}
+              <option value="sin_dni">Sin DNI</option>
+            </select>
+            <select className="filter-select" value={filterPrioridad} onChange={e => setFilterPrioridad(e.target.value)}>
+              <option value="">Toda prioridad</option>
+              {Object.entries(PRIORIDAD_LABELS).map(([k, v]) => <option key={k} value={k}>Prioridad {v.toLowerCase()}</option>)}
+            </select>
+            <select className="filter-select" value={filterBcra} onChange={e => setFilterBcra(e.target.value)}>
+              <option value="">Todo BCRA</option>
+              {Object.entries(BCRA_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+            {isAdmin && (
+              <select className="filter-select" value={filterVendedor} onChange={e => setFilterVendedor(e.target.value)}>
+                <option value="">Todos los vendedores</option>
+                {vendedores.map(v => <option key={v.id} value={v.id}>{v.full_name}</option>)}
+              </select>
+            )}
+            <label className="filter-check"><input type="checkbox" checked={verDuplicados} onChange={e => setVerDuplicados(e.target.checked)} /> Ver duplicados</label>
+            {filtrosActivos > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={limpiarFiltros}>Sacar filtros</button>}
+          </div>
+        </details>
         <select className="filter-select" value={orden} onChange={e => setOrden(e.target.value)} title="Orden de la lista">
           <option value="actividad">Más recientes primero</option>
           <option value="puntaje">Más probables de comprar primero</option>
         </select>
-        <label className="filter-check"><input type="checkbox" checked={verDuplicados} onChange={e => setVerDuplicados(e.target.checked)} /> Ver duplicados</label>
         <div className="view-toggle">
           <button className={`view-toggle-btn ${viewMode === 'table' ? 'active' : ''}`} onClick={() => setViewMode('table')}><List size={14} /> Tabla</button>
           <button className={`view-toggle-btn ${viewMode === 'kanban' ? 'active' : ''}`} onClick={() => setViewMode('kanban')}><LayoutGrid size={14} /> Kanban</button>
@@ -346,7 +401,11 @@ export default function LeadsPage() {
                     <td data-m="tel" onClick={() => navigate(`/leads/${l.id}`)}>{l.telefono || '-'}</td>
                     <td data-m="modelo" onClick={() => navigate(`/leads/${l.id}`)}>{l.modelo_interes || '-'}</td>
                     <td data-m="origen" onClick={() => navigate(`/leads/${l.id}`)}>{ORIGEN_LABELS[l.origen] || l.origen}</td>
-                    <td data-m="estado" onClick={() => navigate(`/leads/${l.id}`)}><span className={`badge badge-${l.estado}`}>{STATUS_LABELS[l.estado]}</span></td>
+                    <td data-m="estado" onClick={e => e.stopPropagation()}>
+                      <select className={`estado-rapido badge-${l.estado}`} value={l.estado} onChange={e => cambiarEstado(l, e.target.value)} aria-label={`Estado de ${nombreVisible(l)}`}>
+                        {STATUS_ORDER.map(k => <option key={k} value={k}>{STATUS_LABELS[k]}</option>)}
+                      </select>
+                    </td>
                     <td data-m="presu" onClick={() => navigate(`/leads/${l.id}`)}>{fmt$(l.presupuesto_estimado)}</td>
                     {isAdmin && <td data-m="vend" className="table-cell-secondary" onClick={() => navigate(`/leads/${l.id}`)}>{l.vendedor?.full_name || '-'}</td>}
                     <td data-m="cita" className="table-cell-secondary" onClick={() => navigate(`/leads/${l.id}`)}>{l.fecha_agenda ? new Date(l.fecha_agenda).toLocaleDateString('es-AR') : '-'}</td>
@@ -399,6 +458,8 @@ export default function LeadsPage() {
           })}
         </div>
       )}
+
+      </>}
 
       {/* MODAL */}
       {isModalOpen && (

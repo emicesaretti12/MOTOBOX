@@ -20,6 +20,7 @@ export default defineConfig({
         start_url: '/hoy',
         scope: '/',
         display: 'standalone',
+        display_override: ['window-controls-overlay', 'standalone'],
         orientation: 'portrait',
         background_color: '#ffffff',
         theme_color: '#060E22',
