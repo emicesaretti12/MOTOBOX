@@ -32,11 +32,11 @@ export default function InicioMovil() {
         <div className="mv-k-hero-marca"><LogoIcono tam={24} /> <span>Kyrios</span> <small>{nombreCuenta(cuenta)}</small></div>
         <h1>{saludo()}, {primerNombre(profile?.full_name) || 'equipo'}</h1>
         <div className="mv-k-hero-numeros">
-          <Link to="/hoy"><b>{num(n?.total)}</b><span>para atender</span></Link>
+          <Link to="/leads?vista=hoy"><b>{num(n?.total)}</b><span>para atender</span></Link>
           <Link to="/leads"><b>{num(datos?.entraronHoy)}</b><span>entraron hoy</span></Link>
           <Link to="/ventas"><b>{num(datos?.ventasMes)}</b><span>ventas del mes</span></Link>
         </div>
-        <Link to="/hoy" className="mv-k-hero-boton">Empezar a vender <ArrowRight size={18} /></Link>
+        <Link to="/leads?vista=hoy" className="mv-k-hero-boton">Empezar a vender <ArrowRight size={18} /></Link>
       </div>
 
       <div className="mv-seccion-titulo"><span>Módulos</span></div>
@@ -56,7 +56,7 @@ export default function InicioMovil() {
 
       {!datos && <div className="mv-grupo mv-k-esq-grupo">{[0, 1, 2].map((i) => <span key={i} className="mv-k-esq fila" />)}</div>}
       {datos?.primeros?.length > 0 && (
-        <Seccion titulo="Atendé primero" accion={<Link to="/hoy" className="mv-k-ver">Ver todos</Link>}>
+        <Seccion titulo="Atendé primero" accion={<Link to="/leads?vista=hoy" className="mv-k-ver">Ver todos</Link>}>
           {datos.primeros.slice(0, 5).map(({ lead: l, grupo }) => (
             <Fila key={l.id} to={`/leads/${l.id}`} izq={<Avatar nombre={nombreVisible(l)} tam={38} />} titulo={nombreVisible(l)} sub={`${grupo} · ${l.modelo_interes || 'sin modelo'}`} chevron />
           ))}

@@ -69,7 +69,6 @@ export default function Layout() {
     const path = location.pathname
     if (path === '/') return 'Inicio'
     if (path === '/dashboard') return 'Reportes'
-    if (path === '/hoy') return 'Para vender hoy'
     if (path === '/agente') return 'Chats y agente'
     if (path === '/leads') return 'Leads'
     if (path.startsWith('/leads/')) return 'Ficha del lead'
@@ -118,9 +117,8 @@ export default function Layout() {
   const secciones = [
     { titulo: '', links: [{ to: '/', texto: 'Inicio', Icono: Home, end: true }] },
     { titulo: 'Vender', links: [
-      { to: '/hoy', texto: 'Para vender hoy', Icono: Target, badge: calientes },
       { to: '/agente', texto: 'Chats y agente', Icono: MessagesSquare },
-      { to: '/leads', texto: 'Leads', Icono: UsersIcon },
+      { to: '/leads', texto: 'Leads', Icono: UsersIcon, badge: calientes },
       { to: '/agenda', texto: 'Agenda', Icono: Calendar },
       m('calculadora') && { to: '/calculadora', texto: 'Calculadora', Icono: Calculator },
       m('dni') && verVerificacion && { to: '/verificacion', texto: 'Verificación DNI', Icono: ShieldCheck },
@@ -229,7 +227,7 @@ export default function Layout() {
             {accionPagina}
             {/* Con una acción propia de la página (ej. Nuevo usuario) el "+" de nuevo lead queda discreto: un solo botón azul por pantalla. */}
             {location.pathname !== '/leads' && <button type="button" className={`topbar-icono ${accionPagina ? '' : 'principal'}`} title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
-            <Link to="/hoy" className="topbar-icono" title="Para vender hoy" aria-label="Pendientes para vender hoy">
+            <Link to="/leads?vista=hoy" className="topbar-icono" title="Leads para atender hoy" aria-label="Leads para atender hoy">
               <Bell size={18} />
               {calientes > 0 && <span className="topbar-badge">{calientes > 99 ? '99+' : calientes}</span>}
             </Link>
@@ -253,8 +251,8 @@ export default function Layout() {
       {/* Barra de pestañas de la app en el celular (en escritorio no se muestra). */}
       <nav className="tabbar" aria-label="Navegación principal">
         {[
-          { to: '/hoy', texto: 'Hoy', Icono: Target, badge: calientes },
-          { to: '/leads', texto: 'Leads', Icono: UsersIcon },
+          { to: '/leads', texto: 'Leads', Icono: UsersIcon, badge: calientes },
+          { to: '/', texto: 'Inicio', Icono: Home },
           { to: '/agente', texto: 'Chats', Icono: Bot },
           { to: '/agenda', texto: 'Agenda', Icono: Calendar },
         ].map(({ to, texto, Icono, badge }) => (

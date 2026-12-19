@@ -107,7 +107,7 @@ export default function InicioPage() {
               <h2>Cómo viene el día</h2>
               <p>Tu cola de trabajo</p>
             </div>
-            <Link to="/hoy" className="k-link">Abrir <ArrowRight size={14} /></Link>
+            <Link to="/leads?vista=hoy" className="k-link">Abrir <ArrowRight size={14} /></Link>
           </div>
           {cargando ? <Esqueletos filas={6} /> : (
             <ul className="k-estados">
@@ -127,7 +127,7 @@ export default function InicioPage() {
       <section className="k-kpis">
         <Indicador cargando={cargando} Icono={Users} tono="azul" titulo="Entraron hoy" valor={datos?.entraronHoy} to="/leads"
           pie={<Cambio valor={datos?.variacionHoy} texto={`vs ayer (${datos?.entraronAyer ?? 0})`} />} />
-        <Indicador cargando={cargando} Icono={Flame} tono="celeste" titulo="Para atender hoy" valor={n?.total} to="/hoy"
+        <Indicador cargando={cargando} Icono={Flame} tono="celeste" titulo="Para atender hoy" valor={n?.total} to="/leads?vista=hoy"
           pie={<span className="k-cambio neutro">{n?.alta ?? 0} de prioridad alta</span>} />
         <Indicador cargando={cargando} Icono={DollarSign} tono="verde" titulo="Ventas del mes" valor={datos?.ventasMes} to="/ventas"
           pie={<Cambio valor={datos?.variacionVentas} texto="vs mes pasado" />} />
@@ -142,7 +142,7 @@ export default function InicioPage() {
               <h2>Atendé primero</h2>
               <p>Los que más chances tienen de comprar hoy</p>
             </div>
-            <Link to="/hoy" className="k-link">Ver todos <ArrowRight size={14} /></Link>
+            <Link to="/leads?vista=hoy" className="k-link">Ver todos <ArrowRight size={14} /></Link>
           </div>
           {cargando ? <Esqueletos filas={6} />
             : datos.primeros.length === 0 ? <div className="k-vacio">No tenés a nadie pendiente. Buen trabajo.</div>

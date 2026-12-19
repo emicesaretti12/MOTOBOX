@@ -1,23 +1,18 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Navigate } from 'react-router-dom'
 import { MessageCircle, PartyPopper } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { colaDeHoy, avanceDeHoy, comoPaga, asunto } from '../lib/hoy'
 import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, fechaListo } from '../lib/calientes'
-import { useLeads, abrirWhatsApp } from './datos'
-import { Pantalla, Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
+import { abrirWhatsApp } from './datos'
+import { Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
 import { HojaResultado } from './hojas'
 import { cuandoCorto } from './formato'
 
-const fechaHoy = () => {
-  const t = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
-  return t.charAt(0).toUpperCase() + t.slice(1)
-}
-
-export default function HoyMovil() {
+// La cola de "Para hoy" dentro de Leads: usa la misma lista que "Todos" (lo anotado se ve en las dos).
+export function ColaHoyMovil({ leads, error, actualizarLocal }) {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const { leads, error, cargar, actualizarLocal } = useLeads({ abiertos: true })
   const [pestana, setPestana] = useState(null)
   const [resultado, setResultado] = useState(null)
 
@@ -26,7 +21,7 @@ export default function HoyMovil() {
   const grupo = cola.grupos.find((g) => g.clave === pestana) || cola.grupos[0] || null
 
   return (
-    <Pantalla titulo="Hoy" subtitulo={fechaHoy()} onRefrescar={cargar}>
+    <>
       <div className="mv-resumen">
         <div><strong className="naranja">{cola.total}</strong><span>por contactar</span></div>
         <div><strong>{avance.contactados}</strong><span>contactados</span></div>
@@ -92,6 +87,11 @@ export default function HoyMovil() {
         onCerrar={() => setResultado(null)}
         onGuardado={(cambios) => resultado && actualizarLocal(resultado.id, cambios)}
       />
-    </Pantalla>
+    </>
   )
+}
+
+// La pestaña "Hoy" ahora es la vista "Para hoy" de Leads (los links y avisos viejos siguen andando).
+export default function HoyMovil() {
+  return <Navigate to="/leads?vista=hoy" replace />
 }

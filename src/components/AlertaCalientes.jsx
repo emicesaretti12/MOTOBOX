@@ -66,12 +66,12 @@ export default function AlertaCalientes() {
         if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           const l = nuevos[0]
           const titulo = '🔥 Lead caliente'
-          const opciones = { body: `${nombreVisible(l)} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/hoy' } }
+          const opciones = { body: `${nombreVisible(l)} — ${motivo(l)}. Escribile ya.`, tag: l.id, icon: '/icons/icon-192.png', data: { url: '/leads?vista=hoy' } }
           // En la app instalada (Android) las notificaciones tienen que salir por el service worker.
           navigator.serviceWorker?.getRegistration().then((reg) => {
             if (reg) return reg.showNotification(titulo, opciones)
             const n = new Notification(titulo, opciones)
-            n.onclick = () => { window.focus(); navigate('/hoy') }
+            n.onclick = () => { window.focus(); navigate('/leads?vista=hoy') }
           }).catch(() => {})
         }
       }
@@ -88,7 +88,7 @@ export default function AlertaCalientes() {
   const alta = leads.filter((l) => l.prioridad === 'alta').length
   // En "Para vender hoy" ya está la lista completa: acá solo avisamos y llevamos ahí.
   // Tampoco en las pantallas de configuración (usuarios, web, sorteo, perfil): ahí distrae y no ayuda a vender.
-  const sinAviso = ['/hoy', '/usuarios', '/web-config', '/sorteo', '/perfil'].includes(location.pathname)
+  const sinAviso = ['/leads', '/usuarios', '/web-config', '/sorteo', '/perfil'].includes(location.pathname)
   if (leads.length === 0 || sinAviso) return null
 
   return (
@@ -104,7 +104,7 @@ export default function AlertaCalientes() {
           <BellRing size={14} /> Activar avisos
         </button>
       )}
-      <button className="btn btn-sm btn-primary" onClick={() => navigate('/hoy')}>Atender ahora</button>
+      <button className="btn btn-sm btn-primary" onClick={() => navigate('/leads?vista=hoy')}>Atender ahora</button>
     </div>
   )
 }

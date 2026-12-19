@@ -29,7 +29,6 @@ import './app.css'
 
 const PESTANAS = [
   { to: '/', texto: 'Inicio', Icono: Home, end: true },
-  { to: '/hoy', texto: 'Hoy', Icono: Target },
   { to: '/leads', texto: 'Leads', Icono: Users },
   { to: '/agente', texto: 'Chats', Icono: MessagesSquare },
   { to: '/agenda', texto: 'Agenda', Icono: CalendarDays },
@@ -49,7 +48,7 @@ function Escritorio({ titulo, children, accion }) {
 
 function SoloAdmin({ children }) {
   const { isAdmin } = useAuth()
-  return isAdmin ? children : <Navigate to="/hoy" replace />
+  return isAdmin ? children : <Navigate to="/leads" replace />
 }
 
 function BarraPestanas() {
@@ -65,7 +64,7 @@ function BarraPestanas() {
         <NavLink key={to} to={to} end={end} className={({ isActive }) => (isActive ? 'activa' : '')}>
           <span className="mv-pestana-icono">
             <Icono size={25} strokeWidth={2} />
-            {to === '/hoy' && calientes > 0 && <b>{calientes > 99 ? '99+' : calientes}</b>}
+            {to === '/leads' && calientes > 0 && <b>{calientes > 99 ? '99+' : calientes}</b>}
           </span>
           {texto}
         </NavLink>
@@ -119,7 +118,7 @@ export default function AppMovil() {
 
   return (
     <div className={`mv-raiz ${detalle ? 'sin-pestanas' : ''}`}>
-      {/* Sigue sonando y avisando de leads calientes; el número va en la pestaña "Hoy". */}
+      {/* Sigue sonando y avisando de leads calientes; el número va en la pestaña "Leads". */}
       <div hidden><AlertaCalientes /></div>
       <div className="mv-vista" key={location.pathname}>
         <Routes>
@@ -138,7 +137,7 @@ export default function AppMovil() {
           <Route path="/clientes" element={<Escritorio titulo="Clientes"><ClientsPage /></Escritorio>} />
           <Route path="/inventario" element={<Escritorio titulo="Inventario"><InventoryPage /></Escritorio>} />
           <Route path="/usados" element={<Escritorio titulo="Usados"><UsadosPage /></Escritorio>} />
-          <Route path="/verificacion" element={puedeVerificar(profile) ? <Escritorio titulo="Verificación DNI"><VerificacionPage /></Escritorio> : <Navigate to="/hoy" replace />} />
+          <Route path="/verificacion" element={puedeVerificar(profile) ? <Escritorio titulo="Verificación DNI"><VerificacionPage /></Escritorio> : <Navigate to="/leads" replace />} />
           <Route path="/metricas" element={<SoloAdmin><Escritorio titulo="Métricas DNI"><MetricasPage /></Escritorio></SoloAdmin>} />
           <Route path="/monitor" element={<SoloAdmin><Escritorio titulo="Monitor"><VendorMonitorPage /></Escritorio></SoloAdmin>} />
           <Route path="/usuarios" element={<SoloAdmin><Escritorio titulo="Usuarios" accion={<button className="mv-nav-boton" aria-label="Nuevo usuario" onClick={() => window.dispatchEvent(new CustomEvent('open-new-user'))}><Plus size={26} /></button>}><UsersPage /></Escritorio></SoloAdmin>} />

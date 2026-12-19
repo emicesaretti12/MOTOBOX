@@ -488,3 +488,8 @@ html.mv-app:has(.en-chat), html.mv-app:has(.en-chat) body { overflow: hidden; ov
 .mv-k-ver { color: var(--mv-tinte) !important; text-transform: none; font-size: 15px; letter-spacing: 0; }
 .mv-k-mini { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: rgba(31, 91, 255, 0.1); color: var(--mv-tinte); }
 .mv-pestanas a.activa .mv-pestana-icono svg { filter: drop-shadow(0 3px 6px rgba(31, 91, 255, 0.35)); }
+
+/* Leads: selector "Para hoy / Todos" arriba de todo */
+.mv-vistas { padding: 2px 16px 12px; }
+.mv-vistas .mv-segmentos { width: 100%; }
+.mv-vistas .mv-segmentos button { flex: 1; }
