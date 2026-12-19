@@ -2,7 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+import { fileURLToPath } from 'node:url'
+
 export default defineConfig({
+  // MODO DEMO (rama de pruebas): toda importación de lib/supabase va al Supabase simulado.
+  resolve: { alias: [{ find: /^(\.{1,2}\/)+(lib\/)?supabase(\.js)?$/, replacement: fileURLToPath(new URL('./src/demo/supabaseDemo.js', import.meta.url)) }] },
   plugins: [
     react(),
     // App instalable en el celular (Android y iPhone): ícono en la pantalla de inicio, pantalla completa
@@ -84,6 +88,7 @@ export default defineConfig({
       '@supabase/supabase-js',
       'recharts',
       'lucide-react'
-    ]
+    ],
+    exclude: ['@electric-sql/pglite'],
   }
 })
