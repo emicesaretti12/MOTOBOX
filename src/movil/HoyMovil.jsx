@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { MessageCircle, PartyPopper } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 import { colaDeHoy, avanceDeHoy, comoPaga, asunto } from '../lib/hoy'
-import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, fechaListo, yaContactado } from '../lib/calientes'
+import { mensajeCaliente, nombreVisible, fechaEntrada, textoEntrada, esDatoNuevo, seccionesListos, fechaListo } from '../lib/calientes'
 import { useLeads, abrirWhatsApp } from './datos'
 import { Pantalla, Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
 import { HojaResultado } from './hojas'
@@ -46,13 +46,13 @@ export default function HoyMovil() {
             <Segmentos opciones={cola.grupos.map((g) => ({ valor: g.clave, texto: g.titulo, n: g.leads.length }))} valor={grupo.clave} onCambio={setPestana} />
           </div>
           <p className="mv-ayuda">{grupo.ayuda}</p>
-          {(grupo.clave === 'calientes' ? seccionesListos(grupo.leads) : [{ clave: 'todos', leads: grupo.leads }]).map((sec) => (
+          {(grupo.clave === 'nuevos' ? seccionesListos(grupo.leads) : [{ clave: 'todos', leads: grupo.leads }]).map((sec) => (
           <div key={sec.clave}>
           {sec.titulo && <p className={`mv-seccion-titulo ${sec.nuevos ? 'nuevos' : ''}`}>{sec.titulo} · {sec.leads.length}</p>}
           <div className="mv-grupo">
             {sec.leads.map((l) => {
               const pago = comoPaga(l)
-              const entrada = grupo.clave === 'calientes' ? (yaContactado(l) ? 'Ya le escribiste' : 'Sin contactar') : ''
+              const entrada = l.prioridad === 'alta' ? 'Prioridad alta' : ''
               return (
                 <Fila
                   key={l.id}
@@ -62,7 +62,7 @@ export default function HoyMovil() {
                   sub={asunto(l)}
                   der={
                     <span className="mv-fila-der-col">
-                      <span className="mv-hora">{grupo.clave === 'calientes' ? cuandoCorto(fechaListo(l)) : cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
+                      <span className="mv-hora">{grupo.clave === 'nuevos' ? cuandoCorto(fechaListo(l)) : cuandoCorto(grupo.clave === 'citas' ? l.fecha_agenda : (l.caliente_at || l.updated_at))}</span>
                       <button
                         className="mv-icono-boton wa"
                         aria-label="WhatsApp"

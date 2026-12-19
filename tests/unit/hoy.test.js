@@ -28,13 +28,13 @@ describe('cola de hoy', () => {
     const aprobado = L({ estado_dni: 'aprobado', created_at: hace(3) })
     const volver = L({ estado: 'contactado', proximo_contacto_at: hace(1) })
     const frio = L({ estado: 'contactado', forma_pago: 'tarjeta', caliente_at: hace(100), caliente_atendido_at: hace(80) })
-    // El de tarjeta que se contactó hace 3 días sigue en Listos (abajo, en "hoy toca seguir"): paga con tarjeta.
+    // No hay grupo aparte de "listos": el que nadie contactó va a Sin contactar y el ya contactado, a Seguimientos.
     expect(claves([frio, volver, aprobado, caliente, cita])).toEqual({
-      citas: [cita.id], calientes: [aprobado.id, caliente.id, frio.id], volver: [volver.id],
+      citas: [cita.id], nuevos: [aprobado.id, caliente.id], volver: [frio.id, volver.id],
     })
   })
 
-  it('la prioridad ya no decide: entran los listos, los nuevos sin contactar y los seguimientos de quien ya habló', () => {
+  it('entran las citas, los nuevos sin contactar (alta primero) y los seguimientos de quien ya habló', () => {
     const alta = L({ forma_pago: 'contado', caliente_at: hace(5), created_at: hace(5) })
     const media = L({ prioridad: 'media', estado: 'contactado', proximo_contacto_at: hace(1) })
     const baja = L({ prioridad: 'baja', fecha_agenda: en(1) })
@@ -43,7 +43,7 @@ describe('cola de hoy', () => {
     const contactadoMedia = L({ prioridad: 'media', ultimo_contacto_at: hace(2) })
     const contadoBaja = L({ prioridad: 'baja', estado: 'contactado', forma_pago: 'contado', created_at: hace(48), ultimo_contacto_at: hace(30) })
     expect(claves([alta, media, baja, sin, nuevoMedia, contactadoMedia, contadoBaja])).toEqual({
-      citas: [baja.id], calientes: [alta.id], nuevos: [nuevoMedia.id], volver: [contadoBaja.id, media.id, sin.id],
+      citas: [baja.id], nuevos: [alta.id, nuevoMedia.id], volver: [contadoBaja.id, media.id, sin.id],
     })
   })
 
@@ -80,7 +80,7 @@ describe('cola de hoy', () => {
   it('un lead pospuesto para otro día no aparece hasta ese día', () => {
     const l = L({ forma_pago: 'contado', caliente_at: hace(5), proximo_contacto_at: en(30) })
     expect(colaDeHoy([l], AHORA).total).toBe(0)
-    expect(claves([l].map((x) => ({ ...x, proximo_contacto_at: en(3) })))).toEqual({ calientes: [l.id] })
+    expect(claves([l].map((x) => ({ ...x, proximo_contacto_at: en(3) })))).toEqual({ nuevos: [l.id] })
   })
 
   it('las citas viejas no inundan la cola: solo hoy y los 2 días anteriores', () => {
@@ -95,31 +95,26 @@ describe('cola de hoy', () => {
     expect(colaDeHoy([{ ...cita, ...resultadoContacto(cita, 'escribi', {}, AHORA) }], AHORA).total).toBe(0)
   })
 
-  it('listos: del más reciente al más viejo; los contactados de hace más de 7 días ya no entran', () => {
+  it('sin contactar: primero los de prioridad alta, después el resto, del más nuevo al más viejo', () => {
     const tarjeta = L({ forma_pago: 'tarjeta', caliente_at: hace(1), created_at: hace(1) })
+    const media = L({ prioridad: 'media', created_at: hace(0.5) })
     const contado = L({ forma_pago: 'contado', caliente_at: hace(2), created_at: hace(2) })
-    const cinco = L({ estado: 'contactado', forma_pago: 'contado', created_at: hace(24 * 5), ultimo_contacto_at: hace(24 * 2) })
-    const viejo = L({ estado: 'contactado', forma_pago: 'contado', created_at: hace(24 * 9), ultimo_contacto_at: hace(24 * 2) })
-    expect(claves([viejo, contado, cinco, tarjeta]).calientes).toEqual([tarjeta.id, contado.id, cinco.id])
+    expect(claves([media, contado, tarjeta]).nuevos).toEqual([tarjeta.id, contado.id, media.id])
   })
 
-  it('un cliente viejo que vuelve a escribir para comprar aparece en Listos aunque ya lo hayan contactado antes', () => {
+  it('un cliente viejo que vuelve a escribir aparece arriba en Seguimientos aunque ya lo hayan contactado', () => {
     const l = L({ estado: 'contactado', forma_pago: 'tarjeta', created_at: hace(24 * 50), caliente_at: hace(3) })
-    expect(claves([l])).toEqual({ calientes: [l.id] })
+    const otro = L({ estado: 'contactado', proximo_contacto_at: hace(5) })
+    expect(claves([otro, l])).toEqual({ volver: [l.id, otro.id] })
   })
 
-  it('listos para comprar: contado, tarjeta, anticipo + tarjeta o DNI aprobado, aunque ya los hayan contactado', () => {
+  it('los que pagan contado o tarjeta y ya fueron contactados siguen en Seguimientos según su fecha, alta primero', () => {
     const base = { estado: 'contactado', prioridad: 'alta', created_at: hace(24 * 5) }
     const contado = L({ ...base, forma_pago: 'contado', ultimo_contacto_at: hace(24 * 4) })
-    const anticipoTarjeta = L({ ...base, forma_pago: 'tarjeta', anticipo: '500000', ultimo_contacto_at: hace(24 * 2) })
-    const aprobado = L({ ...base, forma_pago: 'anticipo_cuotas', estado_dni: 'aprobado', ultimo_contacto_at: hace(24 * 3) })
-    const cuotas = L({ ...base, prioridad: 'alta', forma_pago: 'cuotas', ultimo_contacto_at: hace(30) })
+    const cuotas = L({ ...base, forma_pago: 'cuotas', ultimo_contacto_at: hace(30) })
     const hoy = L({ ...base, forma_pago: 'contado', ultimo_contacto_at: hace(2) }) // le hablaron hoy: vuelve mañana
-    // Tarjeta pero la base lo dejó en media (no sabe qué moto o hace semanas que no escribe): no es "listo".
-    const tarjetaMedia = L({ ...base, prioridad: 'media', forma_pago: 'tarjeta', ultimo_contacto_at: hace(30) })
-    expect(claves([contado, anticipoTarjeta, aprobado, cuotas, hoy, tarjetaMedia])).toEqual({
-      calientes: [contado.id, anticipoTarjeta.id, aprobado.id], volver: [cuotas.id, tarjetaMedia.id],
-    })
+    const tarjetaMedia = L({ ...base, prioridad: 'media', forma_pago: 'tarjeta', ultimo_contacto_at: hace(24 * 4) })
+    expect(claves([tarjetaMedia, cuotas, hoy, contado])).toEqual({ volver: [contado.id, cuotas.id, tarjetaMedia.id] })
   })
 
   it('un caliente contactado con próximo paso no figura como enfriándose', () => {
@@ -195,7 +190,7 @@ describe('cómo paga y asunto', () => {
 })
 
 describe('DNI sin aprobar', () => {
-  it('no van a Listos hasta que la financiera aprueba el DNI', () => {
+  it('los DNI sin aprobar van a su grupo; el aprobado o el que paga contado/tarjeta, a Sin contactar', () => {
     const nuevo = { estado: 'nuevo', prioridad: 'alta', created_at: new Date(AHORA.getTime() - 3600e3).toISOString() }
     const pendiente = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'pendiente', bcra_resultado: 'apto', caliente_at: hace(1) })
     const rechazado = L({ ...nuevo, forma_pago: 'cuotas', estado_dni: 'rechazado', bcra_resultado: 'no_apto' })
@@ -205,7 +200,7 @@ describe('DNI sin aprobar', () => {
     const tarjetaDni = L({ ...nuevo, forma_pago: 'tarjeta', estado_dni: 'pendiente' })
     const contadoRechazado = L({ ...nuevo, forma_pago: 'contado', estado_dni: 'rechazado' })
     expect(claves([pendiente, rechazado, aprobado, tarjeta, tarjetaDni, contadoRechazado])).toEqual({
-      calientes: expect.arrayContaining([aprobado.id, tarjeta.id, tarjetaDni.id, contadoRechazado.id]),
+      nuevos: expect.arrayContaining([aprobado.id, tarjeta.id, tarjetaDni.id, contadoRechazado.id]),
       verificando: [pendiente.id],
       otra_opcion: [rechazado.id],
     })
