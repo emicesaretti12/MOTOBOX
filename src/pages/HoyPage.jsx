@@ -73,7 +73,7 @@ function Fila({ lead, clave, isAdmin, vendedor, onResultado, onVenta, guardando 
             {nombreVisible(lead)}
             {esDatoNuevo(lead) && <span className="hoy-pago nuevo">🆕 Datos nuevos</span>}
             {!(esDatoNuevo(lead) && !lead.forma_pago) && <span className={`hoy-pago ${pago.tono}`}>{pago.texto}</span>}
-            {lead.prioridad === 'alta' && <span className="hoy-pago alta" title={lead.clasificacion_motivo || undefined}>Prioridad alta</span>}
+            {lead.prioridad === 'alta' && <span className="hoy-pago prioridad-alta" title={lead.clasificacion_motivo || undefined}>Prioridad alta</span>}
           </span>
           <span className="hoy-asunto">{asunto(lead)}</span>
           <span className="aviso-detalle">
