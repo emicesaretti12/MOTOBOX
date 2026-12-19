@@ -5,6 +5,22 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
+// Mismo criterio que public.normalizar_telefono (migración 042).
+export function normalizarTelefono(t: string): string {
+  const s = t.replace(/[\u200e\u200f\u202a-\u202e\u2060\ufeff]/g, '').trim()
+  let d = s.replace(/\D/g, '')
+  if (!d) return s
+  d = d.replace(/^00/, '')
+  if (s.startsWith('+') && !d.startsWith('54')) return '+' + d
+  if (/^549\d{10}$/.test(d)) return '+' + d
+  if (/^54\d{10}$/.test(d)) return '+549' + d.slice(-10)
+  if (/^0\d{10}$/.test(d)) return '+549' + d.slice(1)
+  if (/^\d{10}$/.test(d)) return '+549' + d
+  const m = d.match(/^0?(\d{2,4})15(\d{6,8})$/)
+  if (m && (m[1] + m[2]).length === 10) return '+549' + m[1] + m[2]
+  return s
+}
+
 // Kyrios multicuenta (migración 038): esta función trabaja solo con la cuenta de Motobox.
 const MOTOBOX = '4d6f746f-626f-4000-8000-000000000001'
 
@@ -82,11 +98,13 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    // Buscar lead existente por teléfono o email para no duplicar
+    // Buscar lead existente por teléfono o email para no duplicar. Los teléfonos se guardan normalizados
+    // (+549XXXXXXXXXX, migración 042), así que se busca con el mismo formato.
     let existingLead = null
     if (telefono) {
-      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('cuenta_id', MOTOBOX).eq('telefono', telefono).maybeSingle()
-      existingLead = data
+      const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('cuenta_id', MOTOBOX)
+        .eq('telefono', normalizarTelefono(telefono)).is('duplicado_de', null).order('created_at', { ascending: false }).limit(1)
+      existingLead = data?.[0] ?? null
     }
     if (!existingLead && email) {
       const { data } = await supabaseAdmin.from('leads').select('id, notas').eq('cuenta_id', MOTOBOX).eq('email', email).maybeSingle()
