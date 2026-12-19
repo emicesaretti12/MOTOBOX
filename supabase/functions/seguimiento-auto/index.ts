@@ -33,6 +33,8 @@ const MAX_RECUPERO_POR_CORRIDA = 10
 const NOMBRE_PASO: Record<string, string> = {
   p0_rescate: 'rescate de rechazado (agente de cierre)',
   p1_sin_respuesta: 'recordatorio 1 h',
+  p1d_falta_dni: 'pedido del DNI que faltaba',
+  p1m_falta_moto: 'pregunta de qué moto quiere',
   p1v_visita: 'invitación a ver la moto',
   p2_antes_24h: 'recordatorio antes de 24 h',
   p3_dia_2: 'seguimiento día 2 (plantilla)',
