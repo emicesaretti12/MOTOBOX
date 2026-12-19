@@ -95,7 +95,7 @@ export default function ClientsPage() {
 
       <div className="card">
         <div className="card-body-flush">
-          <table className="data-table">
+          <table className="data-table tabla-tarjetas">
             <thead>
               <tr><th>Nombre</th><th>Teléfono</th><th>Email</th><th>Moto comprada</th><th>Monto</th>{isAdmin && <th>Vendedor</th>}<th>Acciones</th></tr>
             </thead>
@@ -104,13 +104,13 @@ export default function ClientsPage() {
                 <tr><td colSpan={isAdmin ? 7 : 6}><div className="empty-state"><p>Todavía no hay clientes. Cuando cierres una venta, el cliente aparece acá.</p></div></td></tr>
               ) : filtered.map(l => (
                 <tr key={l.id} className="clickable" onClick={() => navigate(`/leads/${l.id}`)}>
-                  <td className="table-cell-primary">{l.nombre}</td>
-                  <td>{l.telefono || '-'}</td>
-                  <td>{l.email || '-'}</td>
-                  <td>{l.modeloCompra || l.modelo_interes || '-'}</td>
-                  <td className="table-cell-primary">{l.montoCompra ? '$' + Number(l.montoCompra).toLocaleString('es-AR') : '-'}</td>
-                  {isAdmin && <td className="table-cell-secondary">{l.vendedor?.full_name || '-'}</td>}
-                  <td>
+                  <td className="table-cell-primary tarjeta-titulo">{l.nombre}</td>
+                  <td data-label="Teléfono">{l.telefono || '-'}</td>
+                  <td data-label="Email">{l.email || '-'}</td>
+                  <td data-label="Moto">{l.modeloCompra || l.modelo_interes || '-'}</td>
+                  <td className="table-cell-primary" data-label="Monto">{l.montoCompra ? '$' + Number(l.montoCompra).toLocaleString('es-AR') : '-'}</td>
+                  {isAdmin && <td className="table-cell-secondary" data-label="Vendedor">{l.vendedor?.full_name || '-'}</td>}
+                  <td className="tarjeta-acciones">
                     <div className="table-actions" onClick={e => e.stopPropagation()}>
                       {l.telefono && getWaLink(l.telefono) && <a href={getWaLink(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp"><MessageCircle size={16} /></a>}
                       {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar"><Phone size={16} /></a>}

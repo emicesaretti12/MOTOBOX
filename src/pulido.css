@@ -146,3 +146,15 @@ h1, h2, h3 { text-wrap: balance; }
 .data-table td[data-m="nombre"] .lead-etiquetas .badge-dni-mini { margin-left: 0; }
 @media (min-width: 900px) { .data-table td[data-m="modelo"] { min-width: 130px; } }
 .alerta-avisos { color: #c2410c; }
+
+/* Tablas que en el celular se ven como tarjetas (Ventas, Clientes) */
+@media (max-width: 700px) {
+  .tabla-tarjetas thead { display: none; }
+  .tabla-tarjetas, .tabla-tarjetas tbody { display: block; width: 100%; }
+  .tabla-tarjetas tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--border, #e5e7eb); }
+  .tabla-tarjetas td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; }
+  .tabla-tarjetas td[data-label]::before { content: attr(data-label); color: var(--text-muted, #6b7280); font-weight: 500; text-align: left; }
+  .tabla-tarjetas td.tarjeta-titulo { font-size: 1rem; padding-bottom: 6px; text-align: left; }
+  .tabla-tarjetas td.tarjeta-acciones { justify-content: flex-end; padding-top: 6px; }
+  .tabla-tarjetas td[colspan] { display: block; text-align: center; }
+}
