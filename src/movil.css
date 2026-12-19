@@ -189,7 +189,7 @@
     background: #fff1e6;
   }
   .alerta-calientes.compacta .alerta-calientes-titulo { min-width: 0; flex: 1; font-size: 0.8125rem; line-height: 1.25; flex-wrap: nowrap; }
-  .alerta-calientes.compacta .btn-link { display: none; }
+  .alerta-calientes.compacta .btn-link, .alerta-calientes.compacta .alerta-avisos { display: none; }
   .alerta-calientes.compacta .btn { flex-shrink: 0; min-height: 32px; border-radius: 16px; padding: 0 12px; font-size: 0.75rem; }
 
   /* ---------- Para vender hoy ---------- */

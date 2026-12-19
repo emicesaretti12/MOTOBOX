@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useParams } from 'react-router-dom'
 import { MessagesSquare, ExternalLink } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { agruparConversaciones } from '../lib/agenteVivo'
+import { agruparConversaciones, textoEvento } from '../lib/agenteVivo'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { Pantalla, Avatar, Fila, Segmentos, Pastilla, Vacio, Esqueleto } from './ui'
 import { Burbujas } from './Conversacion'
@@ -45,7 +45,7 @@ const ESTADO = {
 function vistaPrevia(e) {
   if (!e) return ''
   const quien = e.autor === 'cliente' ? '' : e.autor === 'humano' ? 'Asesor: ' : 'Valen: '
-  return quien + (e.texto || (e.tipo === 'dato' ? 'Dato guardado' : '—')).replace(/\s+/g, ' ')
+  return quien + (textoEvento(e.texto) || (e.tipo === 'dato' ? 'Dato guardado' : '—')).replace(/\s+/g, ' ')
 }
 
 export default function ChatsMovil() {

@@ -10,7 +10,7 @@ import {
   BarChart3, UserCheck, Eye, ArrowUpRight, CheckCircle
 } from 'lucide-react'
 
-const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
+const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const STATUS_COLORS = { nuevo: '#2563EB', contactado: '#D97706', en_negociacion: '#7C3AED', venta_cerrada: '#16A34A', perdido: '#71717A' }
 const ORIGEN_LABELS = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', presencial: 'Presencial', referido: 'Referido', otro: 'Otro' }
 
@@ -77,7 +77,13 @@ export default function ProfilePage() {
       const leadsHoy = allLeads.filter(l => l.created_at && new Date(l.created_at) >= today).length
       const leadsEstaSemana = allLeads.filter(l => l.created_at && new Date(l.created_at) >= weekAgo).length
       const ventas = allLeads.filter(l => l.estado === 'venta_cerrada')
-      const revenue = ventas.reduce((s, l) => s + (Number(l.presupuesto_estimado) || 0), 0)
+      // Lo cobrado (tabla ventas); para ventas viejas sin registro, el presupuesto del lead.
+      const cobrado = {}
+      if (ventas.length) {
+        const { data: vs } = await supabase.from('ventas').select('lead_id, precio_venta').in('lead_id', ventas.map((l) => l.id))
+        for (const v of vs || []) cobrado[v.lead_id] = (cobrado[v.lead_id] || 0) + (Number(v.precio_venta) || 0)
+      }
+      const revenue = ventas.reduce((s, l) => s + (cobrado[l.id] ?? (Number(l.presupuesto_estimado) || 0)), 0)
       const activos = allLeads.filter(l => !['venta_cerrada', 'perdido'].includes(l.estado))
 
       // Per-status counts
@@ -182,24 +188,24 @@ export default function ProfilePage() {
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon red"><Users size={20} /></div></div>
               <div className="stat-card-value">{stats.total}</div>
-              <div className="stat-card-label">Total Leads</div>
+              <div className="stat-card-label">Leads totales</div>
               <div className="stat-card-trend neutral">+{stats.leadsEstaSemana} esta semana</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon blue"><Calendar size={20} /></div></div>
               <div className="stat-card-value">{stats.leadsHoy}</div>
-              <div className="stat-card-label">Leads Ingresados Hoy</div>
+              <div className="stat-card-label">Entraron hoy</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon green"><Award size={20} /></div></div>
               <div className="stat-card-value">{stats.ventas}</div>
-              <div className="stat-card-label">Ventas Totales</div>
+              <div className="stat-card-label">Ventas</div>
               <div className="stat-card-trend up">{stats.conversion}% conversión</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon purple"><TrendingUp size={20} /></div></div>
               <div className="stat-card-value">{fmt$(stats.revenue)}</div>
-              <div className="stat-card-label">Revenue Total</div>
+              <div className="stat-card-label">Facturado</div>
             </div>
           </div>
 
@@ -210,7 +216,7 @@ export default function ProfilePage() {
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <BarChart3 size={16} style={{ color: '#DC2626' }} />
-                  <h3 style={{ margin: 0 }}>Pipeline General</h3>
+                  <h3 style={{ margin: 0 }}>Embudo de ventas</h3>
                 </div>
               </div>
               <div className="card-body">
@@ -240,12 +246,12 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Rendimiento del Equipo */}
+            {/* Rendimiento del equipo */}
             <div className="card">
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <UserCheck size={16} style={{ color: '#DC2626' }} />
-                  <h3 style={{ margin: 0 }}>Rendimiento del Equipo</h3>
+                  <h3 style={{ margin: 0 }}>Rendimiento del equipo</h3>
                 </div>
               </div>
               <div className="card-body" style={{ padding: 0 }}>
@@ -295,19 +301,19 @@ export default function ProfilePage() {
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon red"><Target size={20} /></div></div>
               <div className="stat-card-value">{stats.activos}</div>
-              <div className="stat-card-label">Leads Activos</div>
+              <div className="stat-card-label">Leads activos</div>
               <div className="stat-card-trend neutral">+{stats.leadsHoy} hoy</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon green"><Award size={20} /></div></div>
               <div className="stat-card-value">{stats.ventas}</div>
-              <div className="stat-card-label">Mis Ventas</div>
+              <div className="stat-card-label">Mis ventas</div>
               <div className="stat-card-trend up">{stats.conversion}% conversión</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon blue"><TrendingUp size={20} /></div></div>
               <div className="stat-card-value">{fmt$(stats.revenue)}</div>
-              <div className="stat-card-label">Mi Revenue</div>
+              <div className="stat-card-label">Lo que vendí</div>
             </div>
             <div className="stat-card">
               <div className="stat-card-header"><div className="stat-card-icon" style={{ background: stats.sinContactar > 0 ? 'rgba(220,38,38,0.1)' : 'rgba(22,163,74,0.1)' }}>{stats.sinContactar > 0 ? <AlertTriangle size={20} style={{ color: '#DC2626' }} /> : <CheckCircle size={20} style={{ color: '#16A34A' }} />}</div></div>
@@ -320,7 +326,7 @@ export default function ProfilePage() {
           <div className="card" style={{ marginBottom: 20 }}>
             <div className="card-body" style={{ padding: '12px 16px' }}>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: 4 }}>Acciones Rápidas</span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: 4 }}>Accesos rápidos</span>
                 <button className="btn btn-primary btn-sm" onClick={() => navigate('/leads')} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                   <Plus size={14} /> Nuevo Lead
                 </button>
@@ -344,7 +350,7 @@ export default function ProfilePage() {
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <BarChart3 size={16} style={{ color: '#DC2626' }} />
-                  <h3 style={{ margin: 0 }}>Mi Pipeline</h3>
+                  <h3 style={{ margin: 0 }}>Mi embudo</h3>
                 </div>
               </div>
               <div className="card-body">
@@ -368,7 +374,7 @@ export default function ProfilePage() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <Calendar size={16} style={{ color: '#2563EB' }} />
-                    <h3 style={{ margin: 0 }}>Próximas Citas</h3>
+                    <h3 style={{ margin: 0 }}>Próximas citas</h3>
                   </div>
                   <button className="btn btn-ghost btn-sm" onClick={() => navigate('/agenda')} style={{ fontSize: '0.75rem', color: '#2563EB' }}>
                     Ver Agenda <ChevronRight size={14} />
@@ -423,7 +429,7 @@ export default function ProfilePage() {
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Clock size={16} style={{ color: '#7C3AED' }} />
-                  <h3 style={{ margin: 0 }}>Mi Actividad Reciente</h3>
+                  <h3 style={{ margin: 0 }}>Mi actividad reciente</h3>
                 </div>
               </div>
               <div className="card-body" style={{ padding: interacciones.length > 0 ? 0 : undefined }}>
@@ -463,15 +469,15 @@ export default function ProfilePage() {
               <div className="card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <Flame size={16} style={{ color: '#DC2626' }} />
-                  <h3 style={{ margin: 0 }}>Mi Rendimiento</h3>
+                  <h3 style={{ margin: 0 }}>Mi rendimiento</h3>
                 </div>
               </div>
               <div className="card-body">
-                <div className="detail-row"><div className="detail-label"><Target size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />Leads Totales</div><div className="detail-value" style={{ fontWeight: 700 }}>{stats.total}</div></div>
-                <div className="detail-row"><div className="detail-label"><Zap size={14} style={{ marginRight: 6, verticalAlign: 'middle', color: '#2563EB' }} />Nuevos Hoy</div><div className="detail-value" style={{ fontWeight: 700, color: '#2563EB' }}>{stats.leadsHoy}</div></div>
-                <div className="detail-row"><div className="detail-label"><Zap size={14} style={{ marginRight: 6, verticalAlign: 'middle', color: '#7C3AED' }} />Esta Semana</div><div className="detail-value" style={{ fontWeight: 700, color: '#7C3AED' }}>{stats.leadsEstaSemana}</div></div>
+                <div className="detail-row"><div className="detail-label"><Target size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />Leads totales</div><div className="detail-value" style={{ fontWeight: 700 }}>{stats.total}</div></div>
+                <div className="detail-row"><div className="detail-label"><Zap size={14} style={{ marginRight: 6, verticalAlign: 'middle', color: '#2563EB' }} />Nuevos hoy</div><div className="detail-value" style={{ fontWeight: 700, color: '#2563EB' }}>{stats.leadsHoy}</div></div>
+                <div className="detail-row"><div className="detail-label"><Zap size={14} style={{ marginRight: 6, verticalAlign: 'middle', color: '#7C3AED' }} />Esta semana</div><div className="detail-value" style={{ fontWeight: 700, color: '#7C3AED' }}>{stats.leadsEstaSemana}</div></div>
                 <div style={{ borderTop: '1px solid var(--gray-100)', paddingTop: 10, marginTop: 6 }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Contactos Realizados</div>
+                  <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--gray-500)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>Contactos hechos</div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                     <div style={{ background: 'rgba(37,99,235,0.06)', borderRadius: 8, padding: '8px 12px', textAlign: 'center' }}>
                       <Phone size={14} style={{ color: '#2563EB', marginBottom: 2 }} />
@@ -505,10 +511,10 @@ export default function ProfilePage() {
       <div className="profile-grid">
         {/* Profile Info */}
         <div className="card">
-          <div className="card-header"><h3>Información Personal</h3></div>
+          <div className="card-header"><h3>Información personal</h3></div>
           <div className="card-body">
             <div className="profile-avatar-lg">{getInitials(profile?.full_name)}</div>
-            <div className="detail-row"><div className="detail-label">Nombre Completo</div><div className="detail-value">{profile?.full_name || '-'}</div></div>
+            <div className="detail-row"><div className="detail-label">Nombre</div><div className="detail-value">{profile?.full_name || '-'}</div></div>
             <div className="detail-row"><div className="detail-label">DNI</div><div className="detail-value">{profile?.dni || '-'}<div className="form-hint">El DNI no puede modificarse</div></div></div>
             <div className="detail-row"><div className="detail-label">Rol</div><div className="detail-value"><span className={`badge badge-${profile?.role}`}>{profile?.role === 'admin' ? 'Administrador' : 'Vendedor'}</span></div></div>
             <div className="detail-row"><div className="detail-label">Miembro desde</div><div className="detail-value">{profile?.created_at ? new Date(profile.created_at).toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' }) : '-'}</div></div>
@@ -518,18 +524,18 @@ export default function ProfilePage() {
         <div>
           {/* Change Password */}
           <div className="card" style={{ marginBottom: 20 }}>
-            <div className="card-header"><h3>Cambiar Contraseña</h3></div>
+            <div className="card-header"><h3>Cambiar contraseña</h3></div>
             <div className="card-body">
               <form onSubmit={handleChangePassword}>
                 <div className="form-group">
-                  <label className="form-label">Nueva Contraseña</label>
+                  <label className="form-label">Nueva contraseña</label>
                   <input className="form-input" type="password" placeholder="Mínimo 6 caracteres" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={6} />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Confirmar Contraseña</label>
+                  <label className="form-label">Repetí la contraseña</label>
                   <input className="form-input" type="password" placeholder="Repetí la contraseña" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={6} />
                 </div>
-                <button type="submit" className="btn btn-primary btn-full" disabled={saving}>{saving ? 'Guardando...' : 'Actualizar Contraseña'}</button>
+                <button type="submit" className="btn btn-primary btn-full" disabled={saving}>{saving ? 'Guardando...' : 'Cambiar contraseña'}</button>
               </form>
             </div>
           </div>

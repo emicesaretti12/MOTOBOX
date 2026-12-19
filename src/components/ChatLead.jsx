@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { textoEvento } from '../lib/agenteVivo'
 import { Send, Bot, User, Headphones, Info, MessageSquare } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
@@ -67,7 +68,7 @@ export default function ChatLead({ lead }) {
       <div className="chat-lead-cuerpo" ref={cuerpoRef}>
         {eventos.length === 0 && <p className="chat-lead-vacio">Todavía no hay mensajes guardados de este cliente.</p>}
         {eventos.map((e) => {
-          if (e.tipo === 'dato') return <div key={e.id} className="vivo-dato"><Info size={12} /> {e.texto} <span>{hora(e.created_at)}</span></div>
+          if (e.tipo === 'dato') return <div key={e.id} className="vivo-dato"><Info size={12} /> {textoEvento(e.texto)} <span>{hora(e.created_at)}</span></div>
           const lado = e.autor === 'cliente' ? 'cliente' : e.autor === 'humano' ? 'humano' : 'agente'
           const Icono = lado === 'cliente' ? User : lado === 'humano' ? Headphones : Bot
           return (

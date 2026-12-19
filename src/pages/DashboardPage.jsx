@@ -8,7 +8,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis
 import { Users, Award, Target, DollarSign, ChevronRight, Phone, MessageCircle, Calendar, Flame, Snowflake, Clock, Zap, CalendarDays, ChevronDown, ChevronUp } from 'lucide-react'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 
-const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
+const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const STATUS_COLORS = { nuevo: '#2563EB', contactado: '#D97706', en_negociacion: '#7C3AED', venta_cerrada: '#16A34A', perdido: '#71717A' }
 const TIPO_ICONS = { llamada: Phone, whatsapp: MessageCircle }
 
@@ -62,6 +62,8 @@ export default function DashboardPage() {
   const navigate = useNavigate()
   const [leads, setLeads] = useState([])
   const [interacciones, setInteracciones] = useState([])
+  // Lo cobrado de verdad por lead (tabla ventas). Antes la facturación sumaba el presupuesto estimado del lead.
+  const [cobradoPorLead, setCobradoPorLead] = useState({})
   const [loading, setLoading] = useState(true)
   const [expandedDays, setExpandedDays] = useState({})
   const [daysRange, setDaysRange] = useState(30)
@@ -97,9 +99,13 @@ export default function DashboardPage() {
         .select('*, lead:leads!lead_id(id, nombre, modelo_interes), usuario:profiles!usuario_id(full_name)')
         .order('fecha', { ascending: false }).limit(15)
       if (!isAdmin) iq = iq.eq('usuario_id', profile.id)
-      const [lr, ir] = await Promise.all([traerTodos(armarLeads), iq])
+      const armarVentas = () => supabase.from('ventas').select('id, lead_id, precio_venta').order('id')
+      const [lr, ir, vr] = await Promise.all([traerTodos(armarLeads), iq, traerTodos(armarVentas)])
       setLeads(lr.data || [])
       setInteracciones(ir.data || [])
+      const cobrado = {}
+      for (const v of vr.data || []) if (v.lead_id) cobrado[v.lead_id] = (cobrado[v.lead_id] || 0) + (Number(v.precio_venta) || 0)
+      setCobradoPorLead(cobrado)
     } catch (e) { console.error(e) }
     finally { setLoading(false) }
   }
@@ -113,12 +119,15 @@ export default function DashboardPage() {
     return m
   }, [interacciones])
 
+  // Si el lead tiene ventas registradas se usa lo cobrado; si es una venta vieja sin registro, el presupuesto.
+  const montoVendido = (l) => cobradoPorLead[l.id] ?? (Number(l.presupuesto_estimado) || 0)
+
   // Stats
   const stats = useMemo(() => {
     const total = leads.length
     const ventas = leads.filter(l => l.estado === 'venta_cerrada').length
     const negociacion = leads.filter(l => l.estado === 'en_negociacion').length
-    const revenue = leads.filter(l => l.estado === 'venta_cerrada').reduce((s, l) => s + (Number(l.presupuesto_estimado) || 0), 0)
+    const revenue = leads.filter(l => l.estado === 'venta_cerrada').reduce((s, l) => s + montoVendido(l), 0)
     const pipeline = leads.filter(l => l.estado === 'en_negociacion').reduce((s, l) => s + (Number(l.presupuesto_estimado) || 0), 0)
     const conversion = total > 0 ? ((ventas / total) * 100).toFixed(1) : '0'
     // "Esta semana" = últimos 7 días usando fecha local
@@ -130,7 +139,7 @@ export default function DashboardPage() {
       return leadDate >= weekAgo
     }).length
     return { total, ventas, negociacion, conversion, revenue, pipeline, nuevosEstaSemana }
-  }, [leads])
+  }, [leads, cobradoPorLead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pie chart
   const pieData = useMemo(() =>
@@ -189,10 +198,10 @@ export default function DashboardPage() {
       const name = l.vendedor?.full_name || 'Sin asignar'
       if (!map[name]) map[name] = { name, leads: 0, ventas: 0, revenue: 0 }
       map[name].leads++
-      if (l.estado === 'venta_cerrada') { map[name].ventas++; map[name].revenue += Number(l.presupuesto_estimado) || 0 }
+      if (l.estado === 'venta_cerrada') { map[name].ventas++; map[name].revenue += montoVendido(l) }
     })
     return Object.values(map).sort((a, b) => b.ventas - a.ventas)
-  }, [leads, isAdmin])
+  }, [leads, isAdmin, cobradoPorLead]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ===== LEADS POR DÍA — Conteo exacto con timezone local =====
 
@@ -262,25 +271,25 @@ export default function DashboardPage() {
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon red"><Users size={20} /></div></div>
           <div className="stat-card-value">{stats.total}</div>
-          <div className="stat-card-label">{isAdmin ? 'Total Leads' : 'Mis Leads'}</div>
+          <div className="stat-card-label">{isAdmin ? 'Leads totales' : 'Mis leads'}</div>
           <div className="stat-card-trend up">+{stats.nuevosEstaSemana} esta semana</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon green"><Award size={20} /></div></div>
           <div className="stat-card-value">{stats.ventas}</div>
-          <div className="stat-card-label">Ventas Cerradas</div>
+          <div className="stat-card-label">Ventas cerradas</div>
           <div className="stat-card-trend up">{stats.conversion}% conversión</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon purple"><Target size={20} /></div></div>
           <div className="stat-card-value">{stats.negociacion}</div>
-          <div className="stat-card-label">En Negociación</div>
+          <div className="stat-card-label">En negociación</div>
           <div className="stat-card-trend neutral">{fmt$(stats.pipeline)} pipeline</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon blue"><DollarSign size={20} /></div></div>
           <div className="stat-card-value">{fmt$(stats.revenue)}</div>
-          <div className="stat-card-label">Revenue</div>
+          <div className="stat-card-label">Facturado</div>
         </div>
       </div>
 
@@ -307,7 +316,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Leads por Día (admin) — FEATURED SECTION */}
+      {/* Leads por día (admin) — FEATURED SECTION */}
       {isAdmin && (
         <>
           <CalidadAnuncios />
@@ -337,7 +346,7 @@ export default function DashboardPage() {
           {/* Chart card */}
           <div className="card">
             <div className="card-header">
-              <h3><CalendarDays size={18} style={{ marginRight: 8, verticalAlign: 'text-bottom' }} />Leads por Día</h3>
+              <h3><CalendarDays size={18} style={{ marginRight: 8, verticalAlign: 'text-bottom' }} />Leads por día</h3>
               <select className="filter-select" value={daysRange} onChange={e => setDaysRange(Number(e.target.value))}>
                 <option value={7}>7 días</option>
                 <option value={14}>14 días</option>
@@ -378,7 +387,7 @@ export default function DashboardPage() {
           {/* Daily breakdown accordion */}
           <div className="card">
             <div className="card-header">
-              <h3>Detalle por Día</h3>
+              <h3>Detalle por día</h3>
               <span className="lpd-header-count">{totalInRange} leads en {daysRange} días · {daysWithLeads} días activos</span>
             </div>
             <div className="card-body-flush">
@@ -455,11 +464,11 @@ export default function DashboardPage() {
         </>
       )}
 
-      {/* Citas Hoy / Temperature */}
+      {/* Citas de hoy / Temperature */}
       <div className="grid-2">
         <div className="card">
           <div className="card-header">
-            <h3>{citasHoy.length > 0 ? `📅 Citas Hoy (${citasHoy.length})` : '🌡️ Temperatura de Leads'}</h3>
+            <h3>{citasHoy.length > 0 ? `📅 Citas de hoy (${citasHoy.length})` : '🌡️ Temperatura de Leads'}</h3>
             {citasHoy.length > 0 && <button className="btn btn-ghost btn-sm" onClick={() => navigate('/agenda')}><Calendar size={14} /> Agenda</button>}
           </div>
           <div className="card-body">
@@ -489,7 +498,7 @@ export default function DashboardPage() {
 
         {/* Activity */}
         <div className="card">
-          <div className="card-header"><h3>{isAdmin ? 'Actividad Reciente' : 'Mi Actividad'}</h3></div>
+          <div className="card-header"><h3>{isAdmin ? 'Actividad reciente' : 'Mi Actividad'}</h3></div>
           <div className="card-body">
             {interacciones.length > 0 ? interacciones.slice(0, 8).map(a => {
               const Icon = TIPO_ICONS[a.tipo] || Phone
@@ -514,10 +523,10 @@ export default function DashboardPage() {
       {/* Vendor Ranking (admin) / My Performance (employee) */}
       {isAdmin && vendorRanking.length > 0 && (
         <div className="card">
-          <div className="card-header"><h3>Ranking Vendedores</h3></div>
+          <div className="card-header"><h3>Ranking de vendedores</h3></div>
           <div className="card-body-flush">
             <table className="data-table">
-              <thead><tr><th>#</th><th>Vendedor</th><th>Leads</th><th>Ventas</th><th>Conv.</th><th>Revenue</th></tr></thead>
+              <thead><tr><th>#</th><th>Vendedor</th><th>Leads</th><th>Ventas</th><th>Conv.</th><th>Facturado</th></tr></thead>
               <tbody>
                 {vendorRanking.map((v, i) => (
                   <tr key={i}>
@@ -537,7 +546,7 @@ export default function DashboardPage() {
 
       {!isAdmin && (
         <div className="card">
-          <div className="card-header"><h3>Mi Rendimiento</h3></div>
+          <div className="card-header"><h3>Mi rendimiento</h3></div>
           <div className="card-body">
             {pieData.length > 0 ? (
               <ResponsiveContainer width="100%" height={220}>

@@ -152,14 +152,14 @@ export default function WebSettingsPage() {
           onClick={() => setActiveTab('poster')}
           style={{ display: 'flex', alignItems: 'center', gap: 6 }}
         >
-          <ImageIcon size={15} /> 1. Poster Promocional del Home
+          <ImageIcon size={15} /> 1. Póster de la portada
         </button>
         <button
           className={`btn ${activeTab === 'catalogo' ? 'btn-primary' : 'btn-secondary'} btn-sm`}
           onClick={() => setActiveTab('catalogo')}
           style={{ display: 'flex', alignItems: 'center', gap: 6 }}
         >
-          <Globe size={15} /> 2. Motos en Catálogo Web ({motosEnWeb.length} activas)
+          <Globe size={15} /> 2. Motos en el catálogo web ({motosEnWeb.length} activas)
         </button>
       </div>
 
@@ -171,19 +171,19 @@ export default function WebSettingsPage() {
             <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Sparkles size={18} style={{ color: '#DC2626' }} />
-                <h3 style={{ margin: 0 }}>Banner Publicitario del Home</h3>
+                <h3 style={{ margin: 0 }}>Banner de la portada</h3>
               </div>
               <span className="badge" style={{ background: config.poster_activo ? 'rgba(22,163,74,0.1)' : 'rgba(220,38,38,0.1)', color: config.poster_activo ? '#16A34A' : '#DC2626' }}>
-                {config.poster_activo ? '🟢 Activo en Web' : '🔴 Desactivado'}
+                {config.poster_activo ? '🟢 Activo en la web' : '🔴 Desactivado'}
               </span>
             </div>
 
             <div className="card-body">
               <div className="form-group">
-                <label className="form-label" style={{ fontWeight: 700 }}>Foto del Poster (Auto-Comprimida a WebP)</label>
+                <label className="form-label" style={{ fontWeight: 700 }}>Foto del póster (se comprime sola)</label>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
                   <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                    <Upload size={14} /> {uploading ? 'Optimizando...' : 'Subir Imagen'}
+                    <Upload size={14} /> {uploading ? 'Optimizando...' : 'Subir imagen'}
                     <input type="file" accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} disabled={uploading} />
                   </label>
                   {config.poster_imagen_url && (
@@ -204,12 +204,12 @@ export default function WebSettingsPage() {
               </div>
 
               <div className="form-group">
-                <label className="form-label">Etiqueta Superior (Badge)</label>
+                <label className="form-label">Etiqueta de arriba</label>
                 <input className="form-input" value={config.poster_badge} onChange={e => setConfig(prev => ({ ...prev, poster_badge: e.target.value }))} placeholder="Ej: Oportunidad Exclusiva 0KM" />
               </div>
 
               <div className="form-group">
-                <label className="form-label">Título Principal de la Promo</label>
+                <label className="form-label">Título de la promo</label>
                 <input className="form-input" value={config.poster_titulo} onChange={e => setConfig(prev => ({ ...prev, poster_titulo: e.target.value }))} placeholder="Ej: Subite a tu moto 0km hoy con Casco y Patente 100% Bonificados" />
               </div>
 
@@ -220,12 +220,12 @@ export default function WebSettingsPage() {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label className="form-label">Texto del Botón</label>
+                  <label className="form-label">Texto del botón</label>
                   <input className="form-input" value={config.poster_boton_texto} onChange={e => setConfig(prev => ({ ...prev, poster_boton_texto: e.target.value }))} />
                 </div>
                 <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 24 }}>
                   <input type="checkbox" id="check-poster-activo" checked={config.poster_activo} onChange={e => setConfig(prev => ({ ...prev, poster_activo: e.target.checked }))} style={{ width: 18, height: 18, accentColor: '#DC2626' }} />
-                  <label htmlFor="check-poster-activo" className="form-label" style={{ margin: 0, cursor: 'pointer', fontWeight: 600 }}>Mostrar Poster en la Web</label>
+                  <label htmlFor="check-poster-activo" className="form-label" style={{ margin: 0, cursor: 'pointer', fontWeight: 600 }}>Mostrar el póster en la web</label>
                 </div>
               </div>
 
@@ -235,7 +235,7 @@ export default function WebSettingsPage() {
               </div>
 
               <button className="btn btn-primary" onClick={handleSave} disabled={saving || uploading} style={{ width: '100%', marginTop: 8 }}>
-                <Save size={16} /> {saving ? 'Guardando...' : 'Guardar y Publicar en la Web'}
+                <Save size={16} /> {saving ? 'Guardando...' : 'Guardar y publicar en la web'}
               </button>
             </div>
           </div>
@@ -245,7 +245,7 @@ export default function WebSettingsPage() {
             <div className="card-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Eye size={16} />
-                <h3 style={{ margin: 0 }}>Vista Previa en Vivo</h3>
+                <h3 style={{ margin: 0 }}>Vista previa en vivo</h3>
               </div>
             </div>
             <div className="card-body" style={{ padding: 0 }}>
@@ -305,10 +305,10 @@ export default function WebSettingsPage() {
                   <th>Moto</th>
                   <th>Cilindrada</th>
                   <th>Precio</th>
-                  <th>Categoría Web</th>
+                  <th>Categoría en la web</th>
                   <th>Estado en Web</th>
                   <th>Portada (Home)</th>
-                  <th>Acción Rápida</th>
+                  <th>Acción rápida</th>
                 </tr>
               </thead>
               <tbody>

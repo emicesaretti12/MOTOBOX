@@ -67,9 +67,16 @@ export function resumenDelDia(eventos, desde) {
 }
 
 // Texto corto para la lista de conversaciones.
+// Los datos que guarda la base vienen con la clave interna de la forma de pago ("anticipo_cuotas"):
+// se muestran con el nombre que usa el vendedor.
+const PAGO_LEGIBLE = { contado: 'Contado', tarjeta: 'Tarjeta de crédito', anticipo_cuotas: 'Anticipo + cuotas', cuotas: 'Cuotas con DNI' }
+export function textoEvento(texto) {
+  return String(texto ?? '').replace(/Forma de pago: ([a-z_]+)/g, (m, clave) => (PAGO_LEGIBLE[clave] ? `Forma de pago: ${PAGO_LEGIBLE[clave]}` : m))
+}
+
 export function vistaPrevia(e) {
   if (!e) return ''
   const quien = e.autor === 'cliente' ? '' : e.autor === 'humano' ? 'Asesor: ' : e.autor === 'agente' ? 'Valen: ' : ''
-  const texto = (e.texto ?? '').replace(/\s+/g, ' ').trim()
+  const texto = textoEvento(e.texto).replace(/\s+/g, ' ').trim()
   return `${quien}${texto.length > 90 ? texto.slice(0, 90) + '…' : texto}`
 }

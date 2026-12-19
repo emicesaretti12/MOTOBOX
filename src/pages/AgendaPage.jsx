@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { Calendar, Clock, ChevronLeft, ChevronRight, Phone, MessageCircle, Plus, MapPin } from 'lucide-react'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 
-const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
+const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const DAY_NAMES_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb']
 
 function getWa(ph) { if (!ph) return null; const c = ph.replace(/\D/g, ''); return 'https://wa.me/' + (c.startsWith('54') ? c : '54' + c) }
@@ -113,11 +113,11 @@ export default function AgendaPage() {
     <div>
       {/* Stats */}
       <div className="stats-row">
-        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon red"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.hoy}</div><div className="stat-card-label">Citas Hoy</div></div>
-        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon blue"><Clock size={20} /></div></div><div className="stat-card-value">{stats.semana}</div><div className="stat-card-label">Esta Semana</div></div>
-        <button type="button" className={`stat-card stat-card-boton ${lista === 'proximas' ? 'activa' : ''}`} onClick={() => setLista(lista === 'proximas' ? null : 'proximas')} title="Ver todas las citas que vienen"><div className="stat-card-header"><div className="stat-card-icon blue"><Calendar size={20} /></div></div><div className="stat-card-value">{listas.proximas.length}</div><div className="stat-card-label">Próximas (ver lista)</div></button>
-        <button type="button" className={`stat-card stat-card-boton ${lista === 'vencidas' ? 'activa' : ''}`} onClick={() => setLista(lista === 'vencidas' ? null : 'vencidas')} title="Ver las citas que ya pasaron sin cerrar"><div className="stat-card-header"><div className="stat-card-icon purple"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.vencidas}</div><div className="stat-card-label">Vencidas (ver lista)</div></button>
-        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon yellow"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.sinAgendar}</div><div className="stat-card-label">Sin Agendar</div></div>
+        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon red"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.hoy}</div><div className="stat-card-label">Citas de hoy</div></div>
+        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon blue"><Clock size={20} /></div></div><div className="stat-card-value">{stats.semana}</div><div className="stat-card-label">Esta semana</div></div>
+        <button type="button" className={`stat-card stat-card-boton ${lista === 'proximas' ? 'activa' : ''}`} onClick={() => setLista(lista === 'proximas' ? null : 'proximas')} title="Ver todas las citas que vienen"><div className="stat-card-header"><div className="stat-card-icon blue"><Calendar size={20} /></div></div><div className="stat-card-value">{listas.proximas.length}</div><div className="stat-card-label">Próximas · ver lista</div></button>
+        <button type="button" className={`stat-card stat-card-boton ${lista === 'vencidas' ? 'activa' : ''}`} onClick={() => setLista(lista === 'vencidas' ? null : 'vencidas')} title="Ver las citas que ya pasaron sin cerrar"><div className="stat-card-header"><div className="stat-card-icon purple"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.vencidas}</div><div className="stat-card-label">Vencidas · ver lista</div></button>
+        <div className="stat-card"><div className="stat-card-header"><div className="stat-card-icon yellow"><Calendar size={20} /></div></div><div className="stat-card-value">{stats.sinAgendar}</div><div className="stat-card-label">Sin agendar</div></div>
       </div>
 
       {lista && (
@@ -142,8 +142,8 @@ export default function AgendaPage() {
                     </div>
                   </div>
                   <div className="agenda-event-actions" onClick={e => e.stopPropagation()}>
-                    {l.telefono && getWa(l.telefono) && <a href={getWa(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp"><MessageCircle size={15} /></a>}
-                    {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone"><Phone size={15} /></a>}
+                    {l.telefono && getWa(l.telefono) && <a href={getWa(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
+                    {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar" aria-label="Llamar"><Phone size={15} /></a>}
                   </div>
                   <span className={`badge badge-${l.estado}`} style={{ fontSize: '0.625rem' }}>{STATUS_LABELS[l.estado]}</span>
                 </div>
@@ -159,7 +159,7 @@ export default function AgendaPage() {
         <button className="btn btn-secondary btn-sm" onClick={() => setWeekOffset(w => w - 1)}><ChevronLeft size={16} /></button>
         <button className="btn btn-primary btn-sm" onClick={() => setWeekOffset(0)}>Hoy</button>
         <button className="btn btn-secondary btn-sm" onClick={() => setWeekOffset(w => w + 1)}><ChevronRight size={16} /></button>
-        <span className="results-count" style={{ fontWeight: 700, color: '#18181B', textTransform: 'capitalize' }}>{fmtWeekRange()}</span>
+        <span className="results-count" style={{ fontWeight: 700, color: '#18181B' }}>{fmtWeekRange()}</span>
         {isAdmin && (
           <select className="filter-select" value={filterVendedor} onChange={e => setFilterVendedor(e.target.value)}>
             <option value="">Todos los vendedores</option>
@@ -214,8 +214,8 @@ export default function AgendaPage() {
                         </div>
                       </div>
                       <div className="agenda-event-actions" onClick={e => e.stopPropagation()}>
-                        {l.telefono && getWa(l.telefono) && <a href={getWa(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp"><MessageCircle size={15} /></a>}
-                        {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone"><Phone size={15} /></a>}
+                        {l.telefono && getWa(l.telefono) && <a href={getWa(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp" aria-label="WhatsApp"><MessageCircle size={15} /></a>}
+                        {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar" aria-label="Llamar"><Phone size={15} /></a>}
                       </div>
                       <span className={`badge badge-${l.estado}`} style={{ fontSize: '0.625rem' }}>{STATUS_LABELS[l.estado]}</span>
                     </div>

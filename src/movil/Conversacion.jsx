@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { textoEvento } from '../lib/agenteVivo'
 import { ArrowUp, Info } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../contexts/ToastContext'
@@ -44,7 +45,7 @@ export function Burbujas({ eventos, vacio }) {
     const sep = dia !== diaPrevio ? <div className="mv-chat-dia" key={`d-${e.id}`}><span>{dia}</span></div> : null
     diaPrevio = dia
     if (e.tipo === 'dato') {
-      return [sep, <div key={e.id} className="mv-chat-dato"><Info size={12} /> {e.texto}</div>]
+      return [sep, <div key={e.id} className="mv-chat-dato"><Info size={12} /> {textoEvento(e.texto)}</div>]
     }
     const lado = e.autor === 'cliente' ? 'cliente' : e.autor === 'humano' ? 'humano' : 'agente'
     return [
