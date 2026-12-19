@@ -125,3 +125,36 @@
 :root { accent-color: var(--k-azul); color-scheme: light; }
 ::selection { background: rgb(31 91 255 / 0.18); color: inherit; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* Ventas: elegir a quién se le vendió */
+.venta-elegir-lista { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
+.venta-elegir-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--gray-200, #e5e7eb); border-radius: 10px; background: #fff; cursor: pointer; }
+.venta-elegir-item:hover, .venta-elegir-item:focus-visible { border-color: var(--k-azul, #1F5BFF); background: #f5f8ff; }
+.venta-elegir-item span { font-size: 12.5px; color: var(--gray-500, #6b7280); }
+
+/* Usados: Editar y Eliminar quedaban fuera de la tarjeta. Botones en una fila y el estado abajo, a lo ancho. */
+.usado-card .inventory-card-actions { flex-wrap: wrap; }
+.usado-card .inventory-card-actions .btn { flex: 0 0 auto; }
+.usado-card .inventory-card-actions .btn:first-child { flex: 1 1 auto; justify-content: flex-start; }
+.usado-card .usado-estado-select { order: 5; flex: 1 1 100%; min-width: 0; }
+.recuperar .card-header { flex-wrap: wrap; gap: 6px 12px; }
+
+/* Leads (tabla): nombre arriba y etiquetas en una fila que se acomoda sola, en vez de una debajo de la otra. */
+.data-table td[data-m="nombre"] .lead-nombre { display: block; }
+.data-table td[data-m="nombre"] .lead-etiquetas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.data-table td[data-m="nombre"] .lead-etiquetas .badge-dni-mini { margin-left: 0; }
+@media (min-width: 900px) { .data-table td[data-m="modelo"] { min-width: 130px; } }
+.alerta-avisos { color: #c2410c; }
+
+/* Tablas que en el celular se ven como tarjetas (Ventas, Clientes) */
+@media (max-width: 700px) {
+  .data-table.tabla-tarjetas thead { display: none; }
+  .data-table.tabla-tarjetas, .data-table.tabla-tarjetas tbody { display: block; width: 100%; }
+  .data-table.tabla-tarjetas tbody tr { display: flex; flex-direction: column; padding: 12px 16px; border-bottom: 1px solid var(--border, #e5e7eb); }
+  .data-table.tabla-tarjetas tbody tr:last-child { border-bottom: 0; }
+  .data-table.tabla-tarjetas tbody td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; text-align: right; white-space: normal; }
+  .data-table.tabla-tarjetas tbody td[data-label]::before { content: attr(data-label); color: var(--text-muted, #6b7280); text-align: left; }
+  .data-table.tabla-tarjetas tbody td.tarjeta-titulo { order: -1; font-size: 1rem; padding-bottom: 6px; text-align: left; }
+  .data-table.tabla-tarjetas tbody td.tarjeta-acciones { justify-content: flex-end; padding-top: 6px; }
+  .data-table.tabla-tarjetas tbody td[colspan] { display: block; text-align: center; }
+}

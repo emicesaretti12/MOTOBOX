@@ -2654,7 +2654,7 @@ body {
   text-transform: capitalize;
 }
 
-.agenda-day-date { font-size: 0.6875rem; color: var(--gray-500); text-transform: capitalize; }
+.agenda-day-date { font-size: 0.6875rem; color: var(--gray-500); }
 
 .agenda-day-count {
   font-size: 0.6875rem;
@@ -3573,6 +3573,13 @@ body {
 .hoy-seccion-titulo { margin: 14px 0 2px; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gray-500); display: flex; gap: 6px; align-items: center; }
 .hoy-seccion-titulo.nuevos { color: #0056b3; text-transform: none; font-size: 0.95rem; }
 .hoy-seccion-titulo span { font-weight: 500; color: var(--gray-500); }
+
+/* Perfil que no se pudo leer: pantalla de reintento (en vez de mandar al alta). */
+.acc-error-pantalla { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--gray-50, #f8fafc); }
+.acc-error-tarjeta { max-width: 420px; width: 100%; background: #fff; border: 1px solid var(--gray-200, #e5e7eb); border-radius: 16px; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .06); text-align: center; }
+.acc-error-tarjeta h1 { font-size: 1.25rem; margin: 0 0 8px; }
+.acc-error-tarjeta p { color: var(--gray-600, #4b5563); margin: 0 0 20px; }
+.acc-error-acciones { display: flex; gap: 8px; justify-content: center; }
 
 /* A quién ya se le habló */
 .contacto-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }

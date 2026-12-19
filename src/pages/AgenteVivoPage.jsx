@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { agruparConversaciones, resumenDelDia, vistaPrevia } from '../lib/agenteVivo'
+import { agruparConversaciones, resumenDelDia, vistaPrevia, textoEvento } from '../lib/agenteVivo'
 import { inicioDelDia } from '../lib/hoy'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { Bot, User, Headphones, Info, ArrowLeft, ExternalLink, Radio } from 'lucide-react'
@@ -29,7 +29,7 @@ function Burbuja({ e }) {
   if (e.tipo === 'dato' || e.tipo === 'flujo' || e.tipo === 'otro') {
     return (
       <div className="vivo-dato">
-        <Info size={13} /> {e.texto} <span>{hora(e.created_at)}</span>
+        <Info size={13} /> {textoEvento(e.texto)} <span>{hora(e.created_at)}</span>
       </div>
     )
   }

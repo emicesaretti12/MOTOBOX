@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { emailDeUsuario } from '../lib/cuenta'
 
@@ -9,45 +9,74 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [cuenta, setCuenta] = useState(null)
   const [loading, setLoading] = useState(true)
+  // true cuando no se pudo leer el perfil (red caída, error de la base). No es lo mismo que "no tiene perfil".
+  const [perfilError, setPerfilError] = useState(false)
+  // Usuario cuyo perfil ya está cargado: un token renovado o volver a la pestaña no vuelve a "cargar".
+  const perfilDe = useRef(null)
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user.id)
-      } else {
-        setLoading(false)
-      }
-    })
+    let vivo = true
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user.id)
-      } else {
+    function alCambiarSesion(session) {
+      const u = session?.user ?? null
+      setUser(u)
+      if (!u) {
+        perfilDe.current = null
         setProfile(null)
         setCuenta(null)
+        setPerfilError(false)
         setLoading(false)
+        return
       }
+      // Usuario nuevo en esta pestaña (login recién hecho): hasta tener el perfil, se muestra "cargando".
+      // Si no, el login veía user sin perfil y mandaba al alta a gente que ya tiene cuenta.
+      const yaCargado = perfilDe.current === u.id
+      if (!yaCargado) setLoading(true)
+      // Supabase pide no llamar a la base adentro de onAuthStateChange (puede trabarse): se difiere.
+      setTimeout(() => { if (vivo) fetchProfile(u.id, { silencioso: yaCargado }) }, 0)
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => alCambiarSesion(session))
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((evento, session) => {
+      if (evento === 'INITIAL_SESSION') return // ya lo cubre getSession()
+      alCambiarSesion(session)
     })
 
-    return () => subscription.unsubscribe()
-  }, [])
+    return () => {
+      vivo = false
+      subscription.unsubscribe()
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Perfil + cuenta (concesionaria). Si la base todavía no tiene la tabla de cuentas (antes de la migración 038)
-  // se lee solo el perfil, como siempre. Un usuario recién registrado no tiene perfil hasta crear su cuenta.
-  async function fetchProfile(userId) {
+  async function leerPerfil(userId) {
+    let { data, error } = await supabase.from('profiles').select('*, cuenta:cuentas(*)').eq('id', userId).maybeSingle()
+    // Base sin la tabla de cuentas (antes de la migración 038): solo el perfil, como siempre.
+    if (error) ({ data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle())
+    if (error) throw error
+    return data
+  }
+
+  // Perfil + cuenta (concesionaria). Un usuario recién registrado no tiene perfil hasta crear su cuenta.
+  // Si la lectura falla se reintenta, y si sigue fallando se conserva lo que ya había: nunca se trata
+  // un error como "usuario sin concesionaria".
+  async function fetchProfile(userId, { silencioso = false } = {}) {
     try {
-      let { data, error } = await supabase.from('profiles').select('*, cuenta:cuentas(*)').eq('id', userId).maybeSingle()
-      if (error) ({ data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle())
-      if (error) throw error
+      let data
+      try {
+        data = await leerPerfil(userId)
+      } catch {
+        await new Promise((r) => setTimeout(r, 800))
+        data = await leerPerfil(userId)
+      }
       const { cuenta: c = null, ...perfil } = data ?? {}
       setProfile(data ? perfil : null)
       setCuenta(c)
+      setPerfilError(false)
+      perfilDe.current = userId
     } catch (err) {
       console.error('Error fetching profile:', err)
-      setProfile(null)
-      setCuenta(null)
+      // Con el perfil ya cargado (renovación de token sin red) se sigue trabajando con el de antes.
+      if (!silencioso) setPerfilError(true)
     } finally {
       setLoading(false)
     }
@@ -60,7 +89,7 @@ export function AuthProvider({ children }) {
 
   async function recargarPerfil() {
     const { data: { session } } = await supabase.auth.getSession()
-    if (session?.user) await fetchProfile(session.user.id)
+    if (session?.user) await fetchProfile(session.user.id, { silencioso: perfilDe.current === session.user.id })
   }
 
   // Vendedores con DNI (como siempre) o dueños con su email.
@@ -87,9 +116,11 @@ export function AuthProvider({ children }) {
   async function logout() {
     const { error } = await supabase.auth.signOut()
     if (error) throw error
+    perfilDe.current = null
     setUser(null)
     setProfile(null)
     setCuenta(null)
+    setPerfilError(false)
   }
 
   const value = {
@@ -97,6 +128,7 @@ export function AuthProvider({ children }) {
     profile,
     cuenta,
     loading,
+    perfilError,
     loginWithDNI,
     registrarse,
     recargarPerfil,

@@ -54,3 +54,13 @@ describe('agente en vivo', () => {
     expect(vistaPrevia({ autor: 'cliente', texto: 'precio?' })).toBe('precio?')
   })
 })
+
+import { textoEvento } from '../../src/lib/agenteVivo.js'
+describe('textoEvento', () => {
+  it('muestra la forma de pago con su nombre y no la clave interna', () => {
+    expect(textoEvento('Nuevo lead · Forma de pago: anticipo_cuotas · Moto: Wave')).toBe('Nuevo lead · Forma de pago: Anticipo + cuotas · Moto: Wave')
+    expect(textoEvento('Forma de pago: cuotas')).toBe('Forma de pago: Cuotas con DNI')
+    expect(textoEvento('Forma de pago: otra_cosa')).toBe('Forma de pago: otra_cosa')
+    expect(textoEvento(null)).toBe('')
+  })
+})

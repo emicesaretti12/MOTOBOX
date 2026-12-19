@@ -11,6 +11,7 @@ export default function UsersPage() {
   const { addToast } = useToast()
   const [profiles, setProfiles] = useState([])
   const [leads, setLeads] = useState([])
+  const [cobradoPorLead, setCobradoPorLead] = useState({})
   const [loading, setLoading] = useState(true)
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showResetModal, setShowResetModal] = useState(false)
@@ -28,10 +29,15 @@ export default function UsersPage() {
 
   async function fetchData() {
     try {
-      const [profilesRes, leadsRes] = await Promise.all([
+      const [profilesRes, leadsRes, ventasRes] = await Promise.all([
         supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-        traerTodos(() => supabase.from('leads').select('vendedor_asignado, estado, presupuesto_estimado').order('created_at').order('id'))
+        traerTodos(() => supabase.from('leads').select('id, vendedor_asignado, estado, presupuesto_estimado').order('created_at').order('id')),
+        traerTodos(() => supabase.from('ventas').select('id, lead_id, precio_venta').order('id')),
       ])
+      // Lo cobrado por lead (ventas registradas); si una venta vieja no tiene registro, se usa el presupuesto.
+      const cobrado = {}
+      for (const v of ventasRes.data || []) if (v.lead_id) cobrado[v.lead_id] = (cobrado[v.lead_id] || 0) + (Number(v.precio_venta) || 0)
+      setCobradoPorLead(cobrado)
       setProfiles(profilesRes.data || [])
       setLeads(leadsRes.data || [])
     } catch (err) {
@@ -47,8 +53,8 @@ export default function UsersPage() {
     const ventas = vendorLeads.filter(l => l.estado === 'venta_cerrada').length
     const conversion = total > 0 ? ((ventas / total) * 100).toFixed(0) : '0'
     const revenue = vendorLeads
-      .filter(l => l.estado === 'venta_cerrada' && l.presupuesto_estimado)
-      .reduce((sum, l) => sum + Number(l.presupuesto_estimado), 0)
+      .filter(l => l.estado === 'venta_cerrada')
+      .reduce((sum, l) => sum + (cobradoPorLead[l.id] ?? (Number(l.presupuesto_estimado) || 0)), 0)
     return { total, ventas, conversion, revenue }
   }
 
@@ -177,7 +183,7 @@ export default function UsersPage() {
                   </div>
                   <div className="vendor-stat">
                     <div className="vendor-stat-val">${stats.revenue.toLocaleString('es-AR')}</div>
-                    <div className="vendor-stat-lbl">Revenue</div>
+                    <div className="vendor-stat-lbl">Facturado</div>
                   </div>
                 </div>
               </div>
@@ -189,7 +195,7 @@ export default function UsersPage() {
       {/* Users Table */}
       <div className="card">
         <div className="card-header">
-          <h3>Usuarios del Sistema</h3>
+          <h3>Usuarios del sistema</h3>
         </div>
         <div className="card-body-flush">
           <table className="data-table">
@@ -200,7 +206,7 @@ export default function UsersPage() {
                 <th>Rol</th>
                 <th>Leads</th>
                 <th>Conversión</th>
-                <th>Fecha Alta</th>
+                <th>Alta</th>
                 <th>Acciones</th>
               </tr>
             </thead>
@@ -243,7 +249,7 @@ export default function UsersPage() {
         <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Nuevo Usuario</h3>
+              <h3>Nuevo usuario</h3>
               <button className="modal-close" onClick={() => setShowCreateModal(false)}>
                 <X size={18} />
               </button>
@@ -262,7 +268,7 @@ export default function UsersPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Nombre Completo</label>
+                  <label className="form-label">Nombre y apellido</label>
                   <input
                     className="form-input"
                     type="text"
@@ -273,7 +279,7 @@ export default function UsersPage() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Contraseña Provisoria</label>
+                  <label className="form-label">Contraseña provisoria</label>
                   <input
                     className="form-input"
                     type="password"
@@ -314,7 +320,7 @@ export default function UsersPage() {
         <div className="modal-overlay" onClick={() => setShowResetModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Resetear Contraseña</h3>
+              <h3>Cambiar contraseña</h3>
               <button className="modal-close" onClick={() => setShowResetModal(false)}>
                 <X size={18} />
               </button>
@@ -326,7 +332,7 @@ export default function UsersPage() {
                   <input className="form-input" type="text" value={`${selectedUser.full_name} (${selectedUser.dni})`} disabled />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Nueva Contraseña</label>
+                  <label className="form-label">Nueva contraseña</label>
                   <input
                     className="form-input"
                     type="password"
@@ -343,7 +349,7 @@ export default function UsersPage() {
                   Cancelar
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? 'Guardando...' : 'Resetear Contraseña'}
+                  {saving ? 'Guardando...' : 'Cambiar contraseña'}
                 </button>
               </div>
             </form>

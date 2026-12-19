@@ -190,6 +190,8 @@ export default function Calculadora({ movil = false }) {
   const opcionesForma = !cot ? [] : forma === 'credito' ? cot.credito.opciones : (cot.tarjetas.find((t) => t.id === forma)?.opciones ?? [])
   const opcionElegida = opcionesForma.find((o) => o.clave === plan) ?? null
   const otrosMonto = totalOtros(config)
+  // El paso 2 (gastos) solo aparece si hay algo cargado; la numeración se corre para no saltar del 1 al 3.
+  const hayGastos = config.patentes.length > 0 || config.cascos.length > 0 || config.sellado_pct > 0 || otrosMonto > 0
   const tarjetaSugerida = precioTarjeta(config, leerPrecio(precio), null)
   const ultima = config.motos.reduce((max, m) => (m.actualizado && m.actualizado > max ? m.actualizado : max), '')
 
@@ -278,7 +280,7 @@ export default function Calculadora({ movil = false }) {
             )}
           </div>
 
-          {(config.patentes.length > 0 || config.cascos.length > 0 || config.sellado_pct > 0 || otrosMonto > 0) && (
+          {hayGastos && (
             <div className="calc-paso">
               <div className="calc-paso-cab"><b>2</b> Patente, casco y sellado</div>
               {config.patentes.length > 0 && (
@@ -328,7 +330,7 @@ export default function Calculadora({ movil = false }) {
           )}
 
           <div className="calc-paso">
-            <div className="calc-paso-cab"><b>3</b> Forma de pago</div>
+            <div className="calc-paso-cab"><b>{hayGastos ? 3 : 2}</b> Forma de pago</div>
             <div className="calc-pila">
               <label className="calc-campo">
                 <span>Paga con</span>

@@ -9,7 +9,7 @@ import { yaContactado } from '../lib/calientes'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
-const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
+const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const ORIGEN_LABELS = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: 'Instagram', presencial: 'Presencial', referido: 'Referido', otro: 'Otro' }
 const STATUS_ORDER = ['nuevo', 'contactado', 'en_negociacion', 'venta_cerrada', 'perdido']
 const EMPTY_LEAD = { nombre: '', telefono: '', email: '', modelo_interes: '', origen: 'presencial', estado: 'nuevo', vendedor_asignado: '', presupuesto_estimado: '', fecha_agenda: '', notas: '' }
@@ -334,13 +334,13 @@ export default function LeadsPage() {
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 12 : 9}><div className="empty-state"><p>No se encontraron leads</p></div></td></tr>
+                  <tr><td colSpan={isAdmin ? 12 : 9}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
                 ) : filtered.map(l => (
                   <tr key={l.id} className={`clickable ${selected.includes(l.id) ? 'selected' : ''}`}>
                     {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
                     <td data-m="nombre" className="table-cell-primary" onClick={() => navigate(`/leads/${l.id}`)}>
-                      {l.nombre}
-                      <EtiquetasLead l={l} />
+                      <span className="lead-nombre">{l.nombre}</span>
+                      <span className="lead-etiquetas"><EtiquetasLead l={l} /></span>
                     </td>
                     <td data-m="contacto" onClick={() => navigate(`/leads/${l.id}`)}><EstadoContacto l={l} /></td>
                     <td data-m="tel" onClick={() => navigate(`/leads/${l.id}`)}>{l.telefono || '-'}</td>

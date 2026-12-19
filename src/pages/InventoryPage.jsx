@@ -6,8 +6,12 @@ import { Plus, Search, X, Edit, Trash2, Package, Eye, Upload, Globe, Star, Check
 import { uploadOptimizedImage } from '../lib/imageOptimizer'
 import { esCatalogo, miniatura } from '../lib/catalogo'
 
-const STATUS_LABELS = { disponible: 'Disponible', reservada: 'Reservada', vendida: 'Vendida' }
-const STATUS_BADGE = { disponible: 'nuevo', reservada: 'en_negociacion', vendida: 'venta_cerrada' }
+// Claves iguales al tipo inventario_estado de la base. Antes decía "reservada"/"vendida": esas motos no mostraban
+// su estado, el filtro no encontraba nada y elegir "Reservada" al editar fallaba al guardar.
+const STATUS_LABELS = { disponible: 'Disponible', reservado: 'Reservada', vendido: 'Vendida', en_reparacion: 'En reparación' }
+const STATUS_BADGE = { disponible: 'nuevo', reservado: 'en_negociacion', vendido: 'venta_cerrada', en_reparacion: 'contactado' }
+// "150" o "150 cc" (hay cargas de las dos formas): siempre se muestra "150 cc".
+const fmtCc = (c) => `${String(c).replace(/\s*cc\.?$/i, '').trim()} cc`
 const CAT_LABELS = { economica: 'Económica & Urbana', diario: 'Uso Diario & Sport', viajar: 'Aventura & Sierras' }
 
 function fmt$(v) { return v ? '$' + Number(v).toLocaleString('es-AR') : '-' }
@@ -348,13 +352,13 @@ export default function InventoryPage() {
             <Layers size={14} /> Todas ({inventory.length})
           </button>
           <button className={`segmented-filter-btn ${filterWeb === 'web' ? 'active' : ''}`} onClick={() => setFilterWeb('web')}>
-            <Globe size={14} style={{ color: '#2563EB' }} /> En Web ({stats.enWeb})
+            <Globe size={14} style={{ color: '#2563EB' }} /> En la web ({stats.enWeb})
           </button>
           <button className={`segmented-filter-btn ${filterWeb === 'destacadas' ? 'active' : ''}`} onClick={() => setFilterWeb('destacadas')}>
             <Star size={14} style={{ color: '#CA8A04' }} /> Destacadas ({stats.destacadas})
           </button>
           <button className={`segmented-filter-btn ${filterWeb === 'offline' ? 'active' : ''}`} onClick={() => setFilterWeb('offline')}>
-            🔒 Solo Internas ({inventory.length - stats.enWeb})
+            🔒 Solo internas ({inventory.length - stats.enWeb})
           </button>
         </div>
 
@@ -440,7 +444,7 @@ export default function InventoryPage() {
                 <div className="inventory-card-specs">
                   {item.anio && <span className="inventory-spec">{item.anio}</span>}
                   {item.color && <span className="inventory-spec">{item.color}</span>}
-                  {item.cilindrada && <span className="inventory-spec">{item.cilindrada} cc</span>}
+                  {item.cilindrada && <span className="inventory-spec">{fmtCc(item.cilindrada)}</span>}
                   {item.categoria && <span className="inventory-spec">{CAT_LABELS[item.categoria] || item.categoria}</span>}
                 </div>
                 <div className={`inventory-card-price ${item.precio ? '' : 'sin-precio'}`}>{item.precio ? fmt$(item.precio) : 'Sin precio cargado'}</div>
@@ -547,25 +551,25 @@ export default function InventoryPage() {
                 <div className="detail-row"><span className="detail-label">Modelo</span><span className="detail-value">{viewItem.modelo}</span></div>
                 <div className="detail-row"><span className="detail-label">Año</span><span className="detail-value">{viewItem.anio || '-'}</span></div>
                 <div className="detail-row"><span className="detail-label">Color</span><span className="detail-value">{viewItem.color || '-'}</span></div>
-                <div className="detail-row"><span className="detail-label">Cilindrada</span><span className="detail-value">{viewItem.cilindrada ? `${viewItem.cilindrada} cc` : '-'}</span></div>
+                <div className="detail-row"><span className="detail-label">Cilindrada</span><span className="detail-value">{viewItem.cilindrada ? fmtCc(viewItem.cilindrada) : '-'}</span></div>
                 <div className="detail-row"><span className="detail-label">Precio</span><span className="detail-value" style={{ fontWeight: 700, color: '#DC2626' }}>{fmt$(viewItem.precio)}</span></div>
                 <div className="detail-row"><span className="detail-label">Estado</span><span className="detail-value"><span className={`badge badge-${STATUS_BADGE[viewItem.estado]}`}>{STATUS_LABELS[viewItem.estado]}</span></span></div>
                 
                 <div style={{ margin: '14px 0 8px', borderTop: '1px solid var(--gray-200)', paddingTop: 10 }}>
                   <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#2563EB', textTransform: 'uppercase' }}>🌐 Configuración Web Pública:</span>
                 </div>
-                <div className="detail-row"><span className="detail-label">Visibilidad Web</span><span className="detail-value">{viewItem.visible_web ? '✅ Publicada en Catálogo' : '🔒 Oculta'}</span></div>
-                <div className="detail-row"><span className="detail-label">Portada Home</span><span className="detail-value">{viewItem.destacada ? '⭐ Destacada' : 'Normal'}</span></div>
+                <div className="detail-row"><span className="detail-label">Visible en la web</span><span className="detail-value">{viewItem.visible_web ? '✅ Publicada en Catálogo' : '🔒 Oculta'}</span></div>
+                <div className="detail-row"><span className="detail-label">Portada del inicio</span><span className="detail-value">{viewItem.destacada ? '⭐ Destacada' : 'Normal'}</span></div>
                 <div className="detail-row"><span className="detail-label">Categoría</span><span className="detail-value">{CAT_LABELS[viewItem.categoria] || viewItem.categoria || '-'}</span></div>
                 {viewItem.potencia && <div className="detail-row"><span className="detail-label">Potencia</span><span className="detail-value">{viewItem.potencia}</span></div>}
                 {viewItem.consumo && <div className="detail-row"><span className="detail-label">Consumo</span><span className="detail-value">{viewItem.consumo}</span></div>}
                 {viewItem.frenos && <div className="detail-row"><span className="detail-label">Frenos</span><span className="detail-value">{viewItem.frenos}</span></div>}
                 {viewItem.tanque && <div className="detail-row"><span className="detail-label">Tanque</span><span className="detail-value">{viewItem.tanque}</span></div>}
                 {viewItem.arranque && <div className="detail-row"><span className="detail-label">Arranque</span><span className="detail-value">{viewItem.arranque}</span></div>}
-                {viewItem.tagline && <div className="detail-row"><span className="detail-label">Frase Web</span><span className="detail-value" style={{ fontStyle: 'italic' }}>"{viewItem.tagline}"</span></div>}
+                {viewItem.tagline && <div className="detail-row"><span className="detail-label">Frase para la web</span><span className="detail-value" style={{ fontStyle: 'italic' }}>"{viewItem.tagline}"</span></div>}
               </div>
               <div className="modal-footer">
-                {isAdmin && <button className="btn btn-primary" onClick={() => { setViewItem(null); openModal(viewItem) }}>Editar Publicación</button>}
+                {isAdmin && <button className="btn btn-primary" onClick={() => { setViewItem(null); openModal(viewItem) }}>Editar publicación</button>}
                 <button className="btn btn-secondary" onClick={() => setViewItem(null)}>Cerrar</button>
               </div>
             </div>
@@ -580,7 +584,7 @@ export default function InventoryPage() {
             <div className="modal-header">
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Sparkles size={20} style={{ color: '#DC2626' }} />
-                <h3 style={{ margin: 0 }}>{editingItem ? 'Editar Publicación' : 'Publicar Nueva Moto'}</h3>
+                <h3 style={{ margin: 0 }}>{editingItem ? 'Editar publicación' : 'Publicar Nueva Moto'}</h3>
               </div>
               <button className="modal-close" onClick={() => setIsModalOpen(false)}><X size={18} /></button>
             </div>
@@ -673,7 +677,7 @@ export default function InventoryPage() {
                 </div>
                 <div className="form-row">
                   <div className="form-group"><label className="form-label">Precio de Venta ($)</label><input className="form-input" type="number" min="0" value={formData.precio} onChange={e => setFormData(p => ({ ...p, precio: e.target.value }))} placeholder="1850000" /></div>
-                  <div className="form-group"><label className="form-label">Estado Stock</label><select className="form-input" value={formData.estado} onChange={e => setFormData(p => ({ ...p, estado: e.target.value }))}>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                  <div className="form-group"><label className="form-label">Estado del stock</label><select className="form-input" value={formData.estado} onChange={e => setFormData(p => ({ ...p, estado: e.target.value }))}>{Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                 </div>
 
                 {/* 3. PUBLICACIÓN EN CATÁLOGO WEB */}
@@ -700,17 +704,17 @@ export default function InventoryPage() {
                   </div>
 
                   <div className="form-row">
-                    <div className="form-group"><label className="form-label">Categoría Web</label><select className="form-input" value={formData.categoria} onChange={e => setFormData(p => ({ ...p, categoria: e.target.value }))}>{Object.entries(CAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                    <div className="form-group"><label className="form-label">Categoría en la web</label><select className="form-input" value={formData.categoria} onChange={e => setFormData(p => ({ ...p, categoria: e.target.value }))}>{Object.entries(CAT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
                     <div className="form-group"><label className="form-label">Potencia</label><input className="form-input" value={formData.potencia} onChange={e => setFormData(p => ({ ...p, potencia: e.target.value }))} placeholder="24.5 HP (Triple bujía)" /></div>
                   </div>
 
                   <div className="form-row">
-                    <div className="form-group"><label className="form-label">Consumo Estimado</label><input className="form-input" value={formData.consumo} onChange={e => setFormData(p => ({ ...p, consumo: e.target.value }))} placeholder="2.1 L / 100km" /></div>
+                    <div className="form-group"><label className="form-label">Consumo estimado</label><input className="form-input" value={formData.consumo} onChange={e => setFormData(p => ({ ...p, consumo: e.target.value }))} placeholder="2.1 L / 100km" /></div>
                     <div className="form-group"><label className="form-label">Sistema de Frenos</label><input className="form-input" value={formData.frenos} onChange={e => setFormData(p => ({ ...p, frenos: e.target.value }))} placeholder="Disco delantero / Tambor" /></div>
                   </div>
 
                   <div className="form-row">
-                    <div className="form-group"><label className="form-label">Capacidad Tanque</label><input className="form-input" value={formData.tanque} onChange={e => setFormData(p => ({ ...p, tanque: e.target.value }))} placeholder="12 Litros" /></div>
+                    <div className="form-group"><label className="form-label">Capacidad del tanque</label><input className="form-input" value={formData.tanque} onChange={e => setFormData(p => ({ ...p, tanque: e.target.value }))} placeholder="12 Litros" /></div>
                     <div className="form-group"><label className="form-label">Tipo de Arranque</label><input className="form-input" value={formData.arranque} onChange={e => setFormData(p => ({ ...p, arranque: e.target.value }))} placeholder="Eléctrico y a pedal" /></div>
                   </div>
                 </div>
@@ -724,7 +728,7 @@ export default function InventoryPage() {
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>Cancelar</button>
                 <button type="submit" className="btn btn-primary" disabled={saving || uploading} style={{ minWidth: 140 }}>
-                  {saving ? 'Guardando...' : (editingItem ? 'Guardar Cambios' : 'Publicar Moto')}
+                  {saving ? 'Guardando...' : (editingItem ? 'Guardar cambios' : 'Publicar moto')}
                 </button>
               </div>
             </form>

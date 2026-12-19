@@ -148,7 +148,7 @@ function PasoMeta({ conexion, alRecargar, alTerminar, alSaltar }) {
         {metaHabilitado() ? (
           <button type="button" className="alta-btn alta-btn-meta" onClick={irAFacebook}><Facebook size={18} /> Conectar con Facebook</button>
         ) : (
-          <div className="alta-aviso">La conexión directa con Meta se está habilitando. Podés seguir y conectarla después desde Configuración.</div>
+          <div className="alta-aviso">La conexión directa con Meta se está habilitando. Podés seguir y conectarla después desde Conexiones, en el menú de Administración.</div>
         )}
         <div className="alta-acciones">
           <button type="button" className="alta-btn alta-btn-texto" onClick={alSaltar}>Lo hago después</button>
@@ -412,12 +412,14 @@ export default function AltaPage() {
   }
 
   const P = PASOS_ALTA[paso]
+  // Cuenta ya en marcha: el admin entró desde "Conexiones", no está empezando de cero.
+  const activa = cuenta?.estado === 'activa'
   return (
     <div className="alta">
       <aside className="alta-lado">
         <div className="alta-marca"><LogoIcono tam={32} /><span>kyrios</span></div>
         <div className="alta-lado-cuerpo">
-          <p className="alta-lado-titulo">{cuenta?.nombre ? `Configurando ${cuenta.nombre}` : 'Configurá tu concesionaria'}</p>
+          <p className="alta-lado-titulo">{activa ? `Conexiones de ${cuenta.nombre}` : cuenta?.nombre ? `Configurando ${cuenta.nombre}` : 'Configurá tu concesionaria'}</p>
           <ol className="alta-pasos">
             {PASOS_ALTA.map((p, i) => {
               const Icono = ICONOS[p.clave]
@@ -434,13 +436,15 @@ export default function AltaPage() {
             })}
           </ol>
         </div>
-        <button type="button" className="alta-salir" onClick={logout}><LogOut size={15} /> Salir</button>
+        {activa
+          ? <button type="button" className="alta-salir" onClick={() => navigate('/')}><ChevronRight size={15} style={{ transform: 'rotate(180deg)' }} /> Volver al CRM</button>
+          : <button type="button" className="alta-salir" onClick={logout}><LogOut size={15} /> Salir</button>}
       </aside>
 
       <main className="alta-principal">
         <div className="alta-progreso" aria-hidden><span style={{ width: `${((paso + 1) / PASOS_ALTA.length) * 100}%` }} /></div>
         <div className="alta-contenido">
-          <p className="alta-contador">Paso {paso + 1} de {PASOS_ALTA.length}</p>
+          {!activa && <p className="alta-contador">Paso {paso + 1} de {PASOS_ALTA.length}</p>}
           <h1>{P.titulo}</h1>
           <p className="alta-bajada">
             {{

@@ -50,8 +50,10 @@ export default function LeadMovil() {
   if (error) return <Pantalla titulo="Lead" atras sinTituloGrande><Vacio titulo={error} /></Pantalla>
   if (!lead) return <Pantalla titulo="" atras sinTituloGrande><div className="mv-chat-cargando"><span className="mv-spinner" /></div></Pantalla>
 
-  // Si escribió por el bot, abre en el chat; si no, en los datos.
-  const pestana = vista ?? (lead.sendpulse_contact_id || eventos?.length ? 'chat' : 'datos')
+  // Si hay mensajes de verdad (o escribió por el bot), abre en el chat; si solo
+  // hay datos cargados por el sistema, abre en los datos, donde están las acciones.
+  const hayMensajes = eventos?.some((e) => e.tipo === 'mensaje_entrante' || e.tipo === 'mensaje_saliente')
+  const pestana = vista ?? (lead.sendpulse_contact_id || hayMensajes ? 'chat' : 'datos')
   const pago = comoPaga(lead)
   const dni = textoDni(lead)
   const cerrado = ['venta_cerrada', 'perdido'].includes(lead.estado)

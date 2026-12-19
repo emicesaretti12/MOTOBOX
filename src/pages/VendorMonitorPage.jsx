@@ -86,8 +86,8 @@ export default function VendorMonitorPage() {
       <div className="filters-bar">
         <select className="filter-select" value={period} onChange={e => setPeriod(e.target.value)}>
           <option value="hoy">Hoy</option>
-          <option value="semana">Esta Semana</option>
-          <option value="mes">Este Mes</option>
+          <option value="semana">Esta semana</option>
+          <option value="mes">Este mes</option>
           <option value="todo">Todo</option>
         </select>
       </div>
@@ -97,7 +97,7 @@ export default function VendorMonitorPage() {
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon blue"><Activity size={20} /></div></div>
           <div className="stat-card-value">{globalStats.totalInt}</div>
-          <div className="stat-card-label">Total Interacciones</div>
+          <div className="stat-card-label">Interacciones</div>
         </div>
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon green"><Phone size={20} /></div></div>
@@ -112,7 +112,7 @@ export default function VendorMonitorPage() {
         <div className="stat-card">
           <div className="stat-card-header"><div className="stat-card-icon red"><TrendingUp size={20} /></div></div>
           <div className="stat-card-value">{globalStats.conversiones}</div>
-          <div className="stat-card-label">Ventas Cerradas</div>
+          <div className="stat-card-label">Ventas cerradas</div>
         </div>
       </div>
 
@@ -138,7 +138,7 @@ export default function VendorMonitorPage() {
       {/* Activity Chart */}
       {chartData.length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header"><h3>Actividad por Vendedor</h3></div>
+          <div className="card-header"><h3>Actividad por vendedor</h3></div>
           <div className="card-body">
             <ResponsiveContainer width="100%" height={280}>
               <BarChart data={chartData}>
@@ -160,7 +160,7 @@ export default function VendorMonitorPage() {
       {/* Activity Feed + Detail Table */}
       <div className="grid-2">
         <div className="card">
-          <div className="card-header"><h3>Actividad Reciente</h3></div>
+          <div className="card-header"><h3>Actividad reciente</h3></div>
           <div className="card-body">
             {interacciones.slice(0, 12).map(a => {
               const Icon = TIPO_ICONS[a.tipo] || Activity
@@ -182,7 +182,7 @@ export default function VendorMonitorPage() {
           <div className="card-header"><h3>Detalle por Vendedor</h3></div>
           <div className="card-body-flush">
             <table className="data-table">
-              <thead><tr><th>Vendedor</th><th>Leads</th><th>☎️</th><th>💬</th><th>📧</th><th>Ventas</th><th>Revenue</th></tr></thead>
+              <thead><tr><th>Vendedor</th><th>Leads</th><th>☎️</th><th>💬</th><th>📧</th><th>Ventas</th><th>Facturado</th></tr></thead>
               <tbody>
                 {vendorData.map(v => (
                   <tr key={v.id}>
