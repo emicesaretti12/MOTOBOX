@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  nombreCuenta, tieneModulo, pasoActual, necesitaAlta, emailDeUsuario, validarRegistro, validarDatosCuenta,
+  nombreCuenta, tieneModulo, pasoActual, necesitaAlta, destinoSesion, quedarseEnAlta, emailDeUsuario, validarRegistro, validarDatosCuenta,
   urlLoginMeta, nuevoEstadoOAuth, leerVueltaMeta, urlEntrada, leerPresupuesto,
 } from '../../src/lib/cuenta.js'
 
@@ -22,6 +22,28 @@ describe('cuenta y alta', () => {
     expect(necesitaAlta({ user: { id: 1 }, profile: {}, cuenta: { estado: 'configurando' } })).toBe(true)
     expect(necesitaAlta({ user: { id: 1 }, profile: {}, cuenta: { estado: 'activa' } })).toBe(false)
     expect(necesitaAlta({ user: { id: 1 }, profile: {}, cuenta: null })).toBe(false)
+  })
+
+  it('un usuario activo nunca cae en el alta mientras se lee su perfil o si la lectura falla', () => {
+    const u = { id: 'u1' }
+    expect(destinoSesion({ loading: true, user: u, profile: null })).toBe('cargando')
+    expect(destinoSesion({ loading: false, user: null })).toBe('login')
+    expect(destinoSesion({ loading: false, user: u, profile: null, perfilError: true })).toBe('error')
+    expect(destinoSesion({ loading: false, user: u, profile: null, perfilError: false })).toBe('alta')
+    expect(destinoSesion({ loading: false, user: u, profile: { role: 'admin' }, cuenta: { estado: 'activa' } })).toBe('app')
+    expect(destinoSesion({ loading: false, user: u, profile: { role: 'admin' }, cuenta: null })).toBe('app')
+    expect(destinoSesion({ loading: false, user: u, profile: { role: 'empleado' }, cuenta: { estado: 'configurando' } })).toBe('app')
+    expect(destinoSesion({ loading: false, user: u, profile: { role: 'admin' }, cuenta: { estado: 'configurando' } })).toBe('alta')
+  })
+
+  it('el asistente solo queda abierto para quien lo necesita o para Conexiones', () => {
+    const activa = { estado: 'activa' }
+    expect(quedarseEnAlta({ profile: null })).toBe(true)
+    expect(quedarseEnAlta({ profile: { role: 'empleado' }, cuenta: activa, pasoPedido: 'meta' })).toBe(false)
+    expect(quedarseEnAlta({ profile: { role: 'admin' }, cuenta: activa, pasoPedido: null })).toBe(false)
+    expect(quedarseEnAlta({ profile: { role: 'admin' }, cuenta: activa, pasoPedido: 'meta' })).toBe(true)
+    expect(quedarseEnAlta({ profile: { role: 'admin' }, cuenta: null, pasoPedido: 'meta' })).toBe(false)
+    expect(quedarseEnAlta({ profile: { role: 'admin' }, cuenta: { estado: 'configurando' }, pasoPedido: null })).toBe(true)
   })
 
   it('entra con email o con DNI', () => {

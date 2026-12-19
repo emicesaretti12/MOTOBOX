@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useSearchParams } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { ToastProvider } from './contexts/ToastContext'
 import LoginPage from './pages/LoginPage'
@@ -28,7 +29,7 @@ import AppMovil from './movil/AppMovil'
 import RegistroPage from './pages/RegistroPage'
 import AltaPage from './pages/AltaPage'
 import ConectarMetaPage from './pages/ConectarMetaPage'
-import { necesitaAlta } from './lib/cuenta'
+import { destinoSesion, quedarseEnAlta } from './lib/cuenta'
 
 function Cargando() {
   return (
@@ -38,20 +39,40 @@ function Cargando() {
   )
 }
 
+// No se pudo leer el perfil (sin conexión o la base no respondió): se ofrece reintentar.
+// Antes este caso mandaba al asistente de alta, como si el usuario no tuviera concesionaria.
+function ErrorPerfil() {
+  const { recargarPerfil, logout } = useAuth()
+  const [probando, setProbando] = useState(false)
+  async function reintentar() {
+    setProbando(true)
+    try { await recargarPerfil() } finally { setProbando(false) }
+  }
+  return (
+    <div className="acc-error-pantalla" role="alert">
+      <div className="acc-error-tarjeta">
+        <h1>No pudimos cargar tu cuenta</h1>
+        <p>Revisá la conexión a internet y probá de nuevo. Tus datos están bien.</p>
+        <div className="acc-error-acciones">
+          <button className="btn btn-primary" onClick={reintentar} disabled={probando}>{probando ? 'Probando…' : 'Reintentar'}</button>
+          <button className="btn btn-ghost" onClick={() => logout().catch(() => window.location.assign('/login'))}>Salir</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function ProtectedRoute({ children, adminOnly = false }) {
-  const { user, profile, cuenta, loading } = useAuth()
+  const auth = useAuth()
+  const destino = destinoSesion(auth)
 
-  if (loading) return <Cargando />
-
-  if (!user) {
-    return <Navigate to="/login" replace />
-  }
+  if (destino === 'cargando') return <Cargando />
+  if (destino === 'login') return <Navigate to="/login" replace />
+  if (destino === 'error') return <ErrorPerfil />
   // Recién registrado (sin concesionaria) o admin que no terminó el alta: al asistente.
-  if (!profile || (profile.role === 'admin' && necesitaAlta({ user, profile, cuenta }))) {
-    return <Navigate to="/bienvenida" replace />
-  }
+  if (destino === 'alta') return <Navigate to="/bienvenida" replace />
 
-  if (adminOnly && profile.role !== 'admin') {
+  if (adminOnly && auth.profile.role !== 'admin') {
     return <Navigate to="/" replace />
   }
 
@@ -65,29 +86,34 @@ function VerificadorRoute({ children }) {
   return children
 }
 
+// Login y registro: quien ya tiene sesión va directo a su CRM (o al alta solo si de verdad no tiene cuenta).
 function PublicRoute({ children }) {
-  const { user, profile, loading } = useAuth()
+  const auth = useAuth()
+  const destino = destinoSesion(auth)
 
-  if (loading) return <Cargando />
-
-  if (user) {
-    return <Navigate to={profile ? '/' : '/bienvenida'} replace />
-  }
-
-  return children
+  if (destino === 'cargando') return <Cargando />
+  if (destino === 'login') return children
+  return <Navigate to={destino === 'alta' ? '/bienvenida' : '/'} replace />
 }
 
-// Asistente de alta y vuelta de Facebook: con sesión, tenga o no concesionaria todavía.
-function SesionRoute({ children }) {
-  const { user, loading } = useAuth()
-  if (loading) return <Cargando />
-  if (!user) return <Navigate to="/login" replace />
+// Asistente de alta: con sesión, tenga o no concesionaria todavía. Un usuario activo que llega acá
+// (link viejo, botón atrás, mail de confirmación) vuelve a su CRM en vez de ver "empezá de cero".
+function SesionRoute({ children, alta = false }) {
+  const auth = useAuth()
+  const [params] = useSearchParams()
+  const destino = destinoSesion(auth)
+  if (destino === 'cargando') return <Cargando />
+  if (destino === 'login') return <Navigate to="/login" replace />
+  if (destino === 'error') return <ErrorPerfil />
+  if (alta && !quedarseEnAlta({ profile: auth.profile, cuenta: auth.cuenta, pasoPedido: params.get('paso') })) {
+    return <Navigate to="/" replace />
+  }
   return children
 }
 
 const rutasDeAlta = [
   <Route key="registro" path="/registro" element={<PublicRoute><RegistroPage /></PublicRoute>} />,
-  <Route key="bienvenida" path="/bienvenida" element={<SesionRoute><AltaPage /></SesionRoute>} />,
+  <Route key="bienvenida" path="/bienvenida" element={<SesionRoute alta><AltaPage /></SesionRoute>} />,
   <Route key="meta" path="/conectar/meta" element={<SesionRoute><ConectarMetaPage /></SesionRoute>} />,
 ]
 

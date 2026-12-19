@@ -39,6 +39,26 @@ export function necesitaAlta({ user, profile, cuenta }) {
   return cuenta?.estado === 'configurando'
 }
 
+// A dónde va alguien con sesión. Clave: mientras el perfil se está leyendo, o si la lectura falló,
+// NO es un usuario nuevo. Antes un perfil sin leer (recién logueado, red lenta, token renovándose)
+// se tomaba como "no tiene concesionaria" y mandaba a usuarios activos al alta para empezar de cero.
+export function destinoSesion({ loading, user, profile, cuenta, perfilError }) {
+  if (loading) return 'cargando'
+  if (!user) return 'login'
+  if (!profile) return perfilError ? 'error' : 'alta'
+  if (profile.role === 'admin' && cuenta?.estado === 'configurando') return 'alta'
+  return 'app'
+}
+
+// El asistente (/bienvenida) solo se queda abierto para quien de verdad lo necesita, o para el admin
+// que entra a propósito a una sección (?paso=meta desde "Conexiones").
+export function quedarseEnAlta({ profile, cuenta, pasoPedido }) {
+  if (!profile) return true
+  if (profile.role !== 'admin') return false
+  if (cuenta?.estado === 'configurando') return true
+  return Boolean(cuenta) && PASOS_ALTA.some((p) => p.clave === pasoPedido)
+}
+
 // Login: el dueño entra con su email; los vendedores, con el DNI de siempre.
 export function emailDeUsuario(texto) {
   const t = String(texto ?? '').trim()
