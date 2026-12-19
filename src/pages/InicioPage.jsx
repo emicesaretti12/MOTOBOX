@@ -59,10 +59,9 @@ export default function InicioPage() {
 
   const estados = [
     { Icono: CalendarDays, titulo: 'Citas de hoy', valor: n?.citas, tono: 'violeta' },
-    { Icono: Flame, titulo: 'Listos para comprar', valor: n?.listos, tono: 'azul' },
-    { Icono: BadgeCheck, titulo: 'Nuevos por calificar', valor: n?.nuevos, tono: 'verde' },
-    { Icono: ShieldCheck, titulo: 'DNI en verificación', valor: n?.verificando, tono: 'celeste' },
+    { Icono: BadgeCheck, titulo: 'Sin contactar', valor: n?.nuevos, tono: 'verde' },
     { Icono: Clock, titulo: 'Seguimientos de hoy', valor: n?.seguimientos, tono: 'navy' },
+    { Icono: ShieldCheck, titulo: 'DNI en verificación', valor: n?.verificando, tono: 'celeste' },
     { Icono: Snowflake, titulo: 'Se enfrían', valor: n?.enfriando, tono: 'ambar' },
   ]
   const maxEstado = Math.max(1, ...estados.map((e) => e.valor || 0))
@@ -129,7 +128,7 @@ export default function InicioPage() {
         <Indicador cargando={cargando} Icono={Users} tono="azul" titulo="Entraron hoy" valor={datos?.entraronHoy} to="/leads"
           pie={<Cambio valor={datos?.variacionHoy} texto={`vs ayer (${datos?.entraronAyer ?? 0})`} />} />
         <Indicador cargando={cargando} Icono={Flame} tono="celeste" titulo="Para atender hoy" valor={n?.total} to="/hoy"
-          pie={<span className="k-cambio neutro">{n?.listos ?? 0} listos para comprar</span>} />
+          pie={<span className="k-cambio neutro">{n?.alta ?? 0} de prioridad alta</span>} />
         <Indicador cargando={cargando} Icono={DollarSign} tono="verde" titulo="Ventas del mes" valor={datos?.ventasMes} to="/ventas"
           pie={<Cambio valor={datos?.variacionVentas} texto="vs mes pasado" />} />
         <Indicador cargando={cargando} Icono={Package} tono="navy" titulo="Unidades en stock" valor={datos?.stock} to="/inventario"

@@ -2,7 +2,7 @@
 // Regla del sistema: ningún lead abierto queda sin próximo paso. Cada contacto se cierra con un
 // resultado (le escribí / no contesta / agendó visita / posponer / perdido) y el CRM decide cuándo
 // vuelve a aparecer. Funciones puras: la pantalla solo las dibuja y guarda lo que devuelven.
-import { ordenarCalientes, fechaListo } from './calientes'
+import { ordenarCalientes } from './calientes'
 
 const HORA = 36e5
 const DIA = 24 * HORA
@@ -48,8 +48,8 @@ export function financiaSinAprobar(l) {
 const dniEnVerificacion = (l) => financiaSinAprobar(l) && l.estado_dni === 'pendiente' && l.bcra_resultado !== 'no_apto'
 const dniNoAprobado = (l) => financiaSinAprobar(l) && (l.estado_dni === 'rechazado' || l.bcra_resultado === 'no_apto')
 
-// Lead nuevo que nadie contactó todavía (últimos 14 días): va directo a "Listos para comprar",
-// sin importar el puntaje, para que el vendedor le hable cuanto antes.
+// Lead nuevo que nadie contactó todavía (últimos 14 días): va a "Sin contactar", para que el vendedor le hable
+// cuanto antes.
 export function sinContactar(l, ahora = new Date()) {
   const creado = ms(l.created_at)
   return l.estado === 'nuevo' && !l.duplicado_de && !l.ultimo_contacto_at && !(l.contacto_intentos > 0) && !l.caliente_atendido_at
@@ -80,8 +80,7 @@ export function colaDeHoy(leads, ahora = new Date()) {
   const t = new Date(ahora).getTime()
   const hoy0 = inicioDelDia(ahora)
   const finHoy = hoy0 + DIA
-  // Prioridad alta, todo lead nuevo sin contactar y todo el que esté listo para comprar.
-  // La prioridad alta la ponía el bot a casi todos: ya no alcanza para entrar a la cola.
+  // Citas, nuevos sin contactar, DNI y seguimientos de quien ya habló. Cada lead en un solo lugar.
   const abiertos = (leads || []).filter((l) => ABIERTOS.includes(l.estado) && !l.duplicado_de && (!!l.caliente_at || sinContactar(l, ahora) || esListo(l) || !!l.fecha_agenda || !!l.proximo_contacto_at || contactado(l)))
   // Quedó para más adelante: el vendedor cargó una fecha futura, o le habló hoy y le toca mañana.
   const pospuesto = (l) => { const p = proximoEfectivo(l); return p != null && p >= finHoy }
@@ -102,24 +101,20 @@ export function colaDeHoy(leads, ahora = new Date()) {
     (l) => ms(l.fecha_agenda) != null && ms(l.fecha_agenda) >= hoy0 - 2 * DIA && ms(l.fecha_agenda) < finHoy && !(ms(l.ultimo_contacto_at) >= hoy0),
     (r) => r.sort((a, b) => ms(a.fecha_agenda) - ms(b.fecha_agenda)),
   )
-  // Listos para comprar (contado, tarjeta, anticipo + tarjeta o DNI aprobado) de los últimos 7 días, del más reciente
-  // al más viejo. Los más viejos siguen en Seguimientos / Se enfrían.
-  const listos = tomar(
-    (l) => esListo(l) && (sinAtender(l) ? !(ms(l.proximo_contacto_at) >= finHoy) : !pospuesto(l))
-      && (t - (fechaListo(l)?.getTime() ?? 0) < 7 * DIA || sinContactar(l, ahora)),
-    ordenarCalientes,
-  )
   // DNI esperando la respuesta de la financiera (al vendedor ya le llegó el pedido por WhatsApp).
   const verificando = tomar((l) => dniEnVerificacion(l) && !pospuesto(l) && reciente(l, 14), ordenarCalientes)
   // DNI no aprobado: ofrecerle tarjeta, anticipo + tarjeta o el DNI de un familiar.
   const otraOpcion = tomar((l) => dniNoAprobado(l) && !pospuesto(l) && reciente(l, 14), porReciente)
-  // Entraron, nadie les habló y todavía no se sabe cómo pagan: hay que calificarlos.
-  const nuevos = tomar((l) => sinContactar(l, ahora) && !pospuesto(l), ordenarCalientes)
-  // Seguimientos: la fecha que quedó para volver a escribirle, o (si nadie la cargó) el día siguiente al último
-  // contacto. Hasta 7 días de atraso; más atrasados pasan a "Se enfrían".
+  // Entraron y nadie les habló todavía. Arriba los de prioridad alta (pagan contado/tarjeta y saben qué moto,
+  // crédito aprobado, pidieron asesor); después el resto, del más nuevo al más viejo.
+  const altaPrimero = (r) => { const o = ordenarCalientes(r); return [...o.filter((l) => l.prioridad === 'alta'), ...o.filter((l) => l.prioridad !== 'alta')] }
+  const nuevos = tomar((l) => sinContactar(l, ahora) && !pospuesto(l), altaPrimero)
+  // Seguimientos: volvió a escribir y nadie lo atendió todavía, la fecha que quedó para volver a escribirle o
+  // (si nadie la cargó) el día siguiente al último contacto. Hasta 7 días de atraso; más atrasados, "Se enfrían".
+  const volvioAEscribir = (l) => sinAtender(l) && !(ms(l.proximo_contacto_at) >= finHoy) && reciente(l, 7)
   const volver = tomar(
-    (l) => { const p = proximoEfectivo(l); return p != null && p < finHoy && p >= hoy0 - 7 * DIA },
-    (r) => r.sort((a, b) => proximoEfectivo(a) - proximoEfectivo(b)),
+    (l) => { if (volvioAEscribir(l)) return true; const p = proximoEfectivo(l); return p != null && p < finHoy && p >= hoy0 - 7 * DIA },
+    (r) => r.sort((a, b) => (volvioAEscribir(b) - volvioAEscribir(a)) || ((b.prioridad === 'alta') - (a.prioridad === 'alta')) || (proximoEfectivo(a) - proximoEfectivo(b))),
   )
   // Ya contactados que llevan más de una semana sin novedades (hasta 30 días): se enfrían si nadie insiste.
   const enfriando = tomar((l) => {
@@ -131,12 +126,11 @@ export function colaDeHoy(leads, ahora = new Date()) {
 
   const grupos = [
     { clave: 'citas', titulo: 'Citas', ayuda: 'Citas de hoy y de los últimos 2 días. Confirmá que vienen; si no vinieron, reagendá.', leads: citas },
-    { clave: 'calientes', titulo: 'Listos para comprar', ayuda: 'Pagan de contado, con tarjeta (o anticipo + tarjeta) o tienen el DNI aprobado. Los de la última semana y los que todavía nadie contactó, del más nuevo al más viejo.', leads: listos },
-    { clave: 'nuevos', titulo: 'Nuevos por calificar', ayuda: 'Entraron y nadie les habló todavía, pero no se sabe cómo pagan. Preguntales qué moto buscan y cómo la quieren pagar.', leads: nuevos },
-    { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver.', leads: volver },
-    { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades.', leads: enfriando },
-    { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Pasaron un DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe pasan a Listos para comprar.', leads: verificando },
+    { clave: 'nuevos', titulo: 'Sin contactar', ayuda: 'Entraron y nadie les habló todavía. Arriba los de prioridad alta: escribiles primero a esos.', leads: nuevos },
+    { clave: 'volver', titulo: 'Seguimientos de hoy', ayuda: 'Volvieron a escribir, quedaste en escribirles hoy, o les hablaste y no se cargó cuándo volver.', leads: volver },
+    { clave: 'verificando', titulo: 'DNI en verificación', ayuda: 'Pasaron un DNI y estamos esperando la respuesta de la financiera. Cuando se apruebe te avisamos.', leads: verificando },
     { clave: 'otra_opcion', titulo: 'DNI no aprobado', ayuda: 'No les salió el crédito con DNI. Ofreceles tarjeta, anticipo + tarjeta o el DNI de un familiar.', leads: otraOpcion },
+    { clave: 'enfriando', titulo: 'Se enfrían', ayuda: 'Ya los contactaste y llevan más de una semana sin novedades.', leads: enfriando },
   ].filter((g) => g.leads.length > 0)
 
   return { grupos, total: grupos.reduce((n, g) => n + g.leads.length, 0) }

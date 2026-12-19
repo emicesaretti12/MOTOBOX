@@ -24,10 +24,10 @@ export default function AvisosPush({ render }) {
   const instalar = necesitaInstalar()
   const texto = instalar
     ? 'En iPhone, primero instalá la app (Compartir → Agregar a inicio) y activalos desde ahí.'
-    : estado === 'activos' ? 'Te avisamos al instante cuando entra un lead listo para comprar, aunque tengas el CRM cerrado.'
+    : estado === 'activos' ? 'Te avisamos al instante cuando entra un lead de prioridad alta, aunque tengas el CRM cerrado.'
       : estado === 'bloqueado' ? 'Bloqueaste las notificaciones. Habilitalas en los ajustes del navegador o del celular.'
         : estado === 'no_soportado' || !pushSoportado() ? 'Este navegador no permite avisos.'
-          : 'Activalos para enterarte al instante de cada lead listo para comprar.'
+          : 'Activalos para enterarte al instante de cada lead de prioridad alta.'
 
   async function alternar() {
     if (instalar || ocupado || ['bloqueado', 'no_soportado', 'cargando'].includes(estado)) return
