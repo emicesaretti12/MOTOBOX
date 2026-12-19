@@ -7,6 +7,7 @@ beforeAll(async () => {
   db = await crearBaseKyrios()
   await db.exec(leerSql('supabase/migrations/039_prioridad_real_bot.sql'))
   await db.exec(leerSql('supabase/migrations/040_clasificacion_leads.sql'))
+  await db.exec(leerSql('supabase/migrations/041_reclasificar_marca_listo.sql'))
 })
 
 const forma = async (t) => (await filas(db, 'SELECT public.forma_pago_de_texto($1) f', [t]))[0].f
@@ -52,6 +53,12 @@ it('anticipo + cuotas no es "listo para comprar"', async () => {
   expect(l.forma_pago).toBe('anticipo_cuotas')
   expect(l.prioridad).toBe('media')
   expect(l.caliente_at).toBe(null)
+})
+
+it('un mensaje con tarjeta y moto deja el lead listo para comprar', async () => {
+  const l = await lead({}, ['La honda wave con tarjeta naranja'])
+  expect(l.prioridad).toBe('alta')
+  expect(l.caliente_at).not.toBe(null)
 })
 
 it('tarjeta pero sin saber qué moto: media', async () => {
