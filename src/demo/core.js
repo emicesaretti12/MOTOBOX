@@ -169,7 +169,7 @@ async function rest(req, res, url, sub) {
       }
       if (typname === 'void') { await tx.query(`SELECT public.${ident(fn)}(${a})`); return enviar(res, 200, 'null') }
       const { rows } = await tx.query(`SELECT to_json(public.${ident(fn)}(${a})) j`)
-      return enviar(res, 200, rows[0].j)
+      return enviar(res, 200, JSON.stringify(rows[0].j))
     }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const cols = await columnas(tabla, '_b', p.get('select') || '*')
