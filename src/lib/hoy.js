@@ -267,10 +267,12 @@ export function proximoPaso(l, ahora = new Date()) {
 
 // "Hablarles hoy": citas de hoy, nuevos sin contactar, los que volvieron a escribir, atrasados de la última semana
 // y los que tocan hoy.
-export function hayQueHablarHoy(l, ahora = new Date()) {
-  const p = proximoPaso(l, ahora)
+export function hablarHoyPorPaso(p) {
   if (p.clave === 'atrasado') return p.orden < 3 + 8 / 1000
   return ['cita_hoy', 'escribir_ya', 'volvio', 'hoy'].includes(p.clave)
+}
+export function hayQueHablarHoy(l, ahora = new Date()) {
+  return hablarHoyPorPaso(proximoPaso(l, ahora))
 }
 
 // Alguien del equipo le habló hoy.

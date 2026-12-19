@@ -1,14 +1,15 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useDeferredValue, useRef, Fragment } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase, traerTodos } from '../lib/supabase'
+import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
-import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare, SlidersHorizontal } from 'lucide-react'
+import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Trash2, Edit, CheckSquare, SlidersHorizontal, ClipboardCheck, PhoneOff, Check, CalendarPlus, Clock, XCircle, BadgeCheck } from 'lucide-react'
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
 import { yaContactado, nombreVisible } from '../lib/calientes'
-import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
+import { useListaLeads } from '../lib/listaLeads'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
-import { proximoPaso, hayQueHablarHoy, habladoHoy } from '../lib/hoy'
+import { proximoPaso, hablarHoyPorPaso, habladoHoy, resultadoContacto, MOTIVOS_PERDIDO } from '../lib/hoy'
+import { linkCaliente } from '../lib/calientes'
 import RegistrarVenta from '../components/RegistrarVenta'
 
 const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
@@ -16,7 +17,7 @@ const ORIGEN_LABELS = { whatsapp: 'WhatsApp', facebook: 'Facebook', instagram: '
 const STATUS_ORDER = ['nuevo', 'contactado', 'en_negociacion', 'venta_cerrada', 'perdido']
 const EMPTY_LEAD = { nombre: '', telefono: '', email: '', modelo_interes: '', origen: 'presencial', estado: 'nuevo', vendedor_asignado: '', presupuesto_estimado: '', fecha_agenda: '', notas: '' }
 
-function getWaLink(ph) { if (!ph) return null; const c = ph.replace(/\D/g, ''); return 'https://wa.me/' + (c.startsWith('54') ? c : '54' + c) }
+const TANDA = 100
 // Etiquetas que van al lado del nombre: prioridad, forma de pago, resultado del Banco Central y estado del DNI.
 function EtiquetasLead({ l }) {
   return (
@@ -37,29 +38,35 @@ export default function LeadsPage() {
   const navigate = useNavigate()
   const { profile, isAdmin, user } = useAuth()
   const { addToast } = useToast()
-  const [leads, setLeads] = useState([])
   const [vendedores, setVendedores] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [viewMode, setViewMode] = useState('table')
+  // Una sola lista en memoria: cambios en vivo fila por fila y al volver de una ficha aparece al instante.
+  const { leads: listaLeads, setLeads, cargar: fetchLeads } = useListaLeads({ profileId: profile?.id, isAdmin, vendedores })
+  const leads = useMemo(() => listaLeads || [], [listaLeads])
+  const loading = listaLeads === null
+  // Lo que eligió el vendedor (filtros, orden, botón de arriba) queda recordado mientras use el CRM.
+  const recordado = useMemo(() => { try { return JSON.parse(sessionStorage.getItem('k-leads-vista') || '{}') } catch { return {} } }, [])
+  const [viewMode, setViewMode] = useState(recordado.viewMode || 'table')
   const [params, setParams] = useSearchParams()
   const [venta, setVenta] = useState(null)
-  const [search, setSearch] = useState(() => params.get('q') || '')
+  const [search, setSearch] = useState(() => params.get('q') ?? recordado.search ?? '')
+  // La tabla filtra con un instante de demora mientras se escribe: el cuadro de búsqueda nunca se traba.
+  const busqueda = useDeferredValue(search)
   // La búsqueda de la barra de arriba llega como ?q=
   useEffect(() => { const q = params.get('q'); if (q != null) setSearch(q) }, [params])
-  const [filterEstado, setFilterEstado] = useState('')
-  const [filterOrigen, setFilterOrigen] = useState('')
-  const [filterVendedor, setFilterVendedor] = useState('')
-  const [filterDni, setFilterDni] = useState('')
-  const [filterPrioridad, setFilterPrioridad] = useState('')
-  const [filterBcra, setFilterBcra] = useState('')
-  const [orden, setOrden] = useState('urgente')
-  const [verDuplicados, setVerDuplicados] = useState(false)
+  const [filterEstado, setFilterEstado] = useState(recordado.estado || '')
+  const [filterOrigen, setFilterOrigen] = useState(recordado.origen || '')
+  const [filterVendedor, setFilterVendedor] = useState(recordado.vendedor || '')
+  const [filterDni, setFilterDni] = useState(recordado.dni || '')
+  const [filterPrioridad, setFilterPrioridad] = useState(recordado.prioridad || '')
+  const [filterBcra, setFilterBcra] = useState(recordado.bcra || '')
+  const [orden, setOrden] = useState(recordado.orden || 'urgente')
+  const [verDuplicados, setVerDuplicados] = useState(!!recordado.duplicados)
   // Filtros secundarios agrupados en un solo botón: cuántos están puestos y cómo sacarlos todos.
   const filtrosActivos = [filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra].filter(Boolean).length + (verDuplicados ? 1 : 0)
   function limpiarFiltros() {
     setFilterEstado(''); setFilterOrigen(''); setFilterVendedor(''); setFilterDni(''); setFilterPrioridad(''); setFilterBcra(''); setVerDuplicados(false)
   }
-  const [filtroContacto, setFiltroContacto] = useState(() => params.get('contacto') || '')
+  const [filtroContacto, setFiltroContacto] = useState(() => params.get('contacto') ?? recordado.contacto ?? '')
   // Los accesos del Inicio y la campanita llegan con ?contacto= (ej. hablar_hoy)
   useEffect(() => { const c = params.get('contacto'); if (c != null) setFiltroContacto(c) }, [params])
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -71,44 +78,28 @@ export default function LeadsPage() {
   const [bulkAction, setBulkAction] = useState('')
 
   useEffect(() => {
-    fetchLeads()
     if (isAdmin) supabase.from('profiles').select('id, full_name').order('full_name').then(({ data }) => setVendedores(data || []))
     const h = () => openModal()
     window.addEventListener('open-new-lead', h)
-
-    const channel = supabase
-      .channel('leads-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => {
-        fetchLeads()
-      })
-      .subscribe()
-
-    return () => {
-      window.removeEventListener('open-new-lead', h)
-      supabase.removeChannel(channel)
-    }
+    return () => window.removeEventListener('open-new-lead', h)
   }, [])
 
-  useRefrescoAuto(() => fetchLeads(), 120000)
+  useEffect(() => {
+    try { sessionStorage.setItem('k-leads-vista', JSON.stringify({ viewMode, estado: filterEstado, origen: filterOrigen, vendedor: filterVendedor, dni: filterDni, prioridad: filterPrioridad, bcra: filterBcra, orden, duplicados: verDuplicados, contacto: filtroContacto, search })) } catch { /* sin almacenamiento */ }
+  }, [viewMode, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto, search])
 
-  async function fetchLeads() {
-    try {
-      const { data, error } = await traerTodos(() => {
-        let q = supabase.from('leads').select('*, vendedor:profiles!vendedor_asignado(id, full_name)').order('created_at', { ascending: false }).order('id')
-        if (!isAdmin) q = q.eq('vendedor_asignado', profile.id)
-        return q
-      })
-      if (error) throw error
-      // Arriba lo último que pasó: un lead viejo que vuelve a escribirle al bot sube, no queda enterrado por su fecha de alta.
-      const actividad = (l) => Math.max(Date.parse(l.created_at) || 0, Date.parse(l.bot_ultimo_evento_at) || 0)
-      setLeads((data || []).sort((a, b) => actividad(b) - actividad(a)))
-    } catch (e) { console.error(e) }
-    finally { setLoading(false) }
-  }
+  // El próximo paso de cada lead se calcula una sola vez por cambio (y cada minuto, porque depende de la hora).
+  const [minuto, setMinuto] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setMinuto(Date.now()), 60000); return () => clearInterval(t) }, [])
+  const pasos = useMemo(() => { const ahora = new Date(minuto); return new Map(leads.map(l => [l.id, proximoPaso(l, ahora)])) }, [leads, minuto])
+  const pasoDe = (l) => pasos.get(l.id) || proximoPaso(l)
 
-  const filtered = useMemo(() => leads.filter(l => {
+  const filtered = useMemo(() => {
+    const q = busqueda.trim().toLowerCase()
+    const qDigitos = q.replace(/\D/g, '')
+    return leads.filter(l => {
     if (!verDuplicados && l.duplicado_de) return false
-    if (search && !l.nombre?.toLowerCase().includes(search.toLowerCase()) && !l.telefono?.includes(search) && !l.modelo_interes?.toLowerCase().includes(search.toLowerCase())) return false
+    if (q && !(l.nombre?.toLowerCase().includes(q) || (qDigitos.length >= 3 && (l.telefono || '').replace(/\D/g, '').includes(qDigitos)) || l.modelo_interes?.toLowerCase().includes(q))) return false
     if (filterEstado && l.estado !== filterEstado) return false
     if (filterOrigen && l.origen !== filterOrigen) return false
     if (filterVendedor && l.vendedor_asignado !== filterVendedor) return false
@@ -119,22 +110,22 @@ export default function LeadsPage() {
     const abierto = ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)
     if (filtroContacto === 'sin_hablar' && (yaContactado(l) || !abierto)) return false
     if (filtroContacto === 'hablados' && (!yaContactado(l) || !abierto)) return false
-    if (filtroContacto === 'hablar_hoy' && !hayQueHablarHoy(l)) return false
-    if (filtroContacto === 'atrasados' && proximoPaso(l).clave !== 'atrasado') return false
+    if (filtroContacto === 'hablar_hoy' && !hablarHoyPorPaso(pasoDe(l))) return false
+    if (filtroContacto === 'atrasados' && pasoDe(l).clave !== 'atrasado') return false
     if (filtroContacto === 'hablados_hoy' && !habladoHoy(l)) return false
     return true
   }).sort((a, b) => orden === 'puntaje' ? (b.puntaje_compra ?? -1) - (a.puntaje_compra ?? -1)
-    : orden === 'urgente' ? (proximoPaso(a).orden - proximoPaso(b).orden) || ((b.prioridad === 'alta') - (a.prioridad === 'alta'))
-    : 0),
-  [leads, search, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
+    : orden === 'urgente' ? (pasoDe(a).orden - pasoDe(b).orden) || ((b.prioridad === 'alta') - (a.prioridad === 'alta'))
+    : 0)
+  }, [leads, pasos, busqueda, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
 
   // Para los contadores de "Sin hablar" / "Ya hablados": abiertos y sin duplicados.
   const abiertos = useMemo(() => leads.filter(l => !l.duplicado_de && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)), [leads])
   const cuentaSinHablar = abiertos.filter(l => !yaContactado(l)).length
   const cuentaHablados = abiertos.filter(l => yaContactado(l)).length
-  const cuentaHablarHoy = abiertos.filter(l => hayQueHablarHoy(l)).length
+  const cuentaHablarHoy = abiertos.filter(l => hablarHoyPorPaso(pasoDe(l))).length
   const cuentaHabladosHoy = leads.filter(l => !l.duplicado_de && habladoHoy(l)).length
-  const cuentaAtrasados = abiertos.filter(l => proximoPaso(l).clave === 'atrasado').length
+  const cuentaAtrasados = abiertos.filter(l => pasoDe(l).clave === 'atrasado').length
 
   // Abrir el WhatsApp de un lead cuenta como que le escribió: así todos ven a quién ya se le habló.
   async function marcarHablado(l) {
@@ -156,13 +147,73 @@ export default function LeadsPage() {
     addToast(`${nombreVisible(l)}: ${STATUS_LABELS[estado].toLowerCase()}`, 'success')
   }
 
-  function openModal(lead) {
+  // Dibujar de a tandas: con 1.900 leads la tabla entera trababa la pantalla. Se agregan más al bajar.
+  const [mostrar, setMostrar] = useState(TANDA)
+  useEffect(() => { setMostrar(TANDA) }, [busqueda, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
+  const visibles = useMemo(() => filtered.slice(0, mostrar), [filtered, mostrar])
+  const sensorMas = useRef(null)
+  useEffect(() => {
+    const el = sensorMas.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const obs = new IntersectionObserver((e) => { if (e[0].isIntersecting) setMostrar(m => m + TANDA) }, { rootMargin: '400px' })
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [visibles.length, filtered.length])
+  const seleccionados = useMemo(() => new Set(selected), [selected])
+
+  // "¿Cómo te fue?" desde la misma fila: se abre solo después de tocar WhatsApp o Llamar.
+  const [anotando, setAnotando] = useState(null)
+  const recienMarcados = useRef(new Map())
+  function abrirWhatsApp(l) {
+    recienMarcados.current.set(l.id, Date.now())
+    marcarHablado(l)
+    setAnotando(l.id)
+  }
+  async function registrarResultado(l, tipo, datos) {
+    if (tipo === 'vendio') { setVenta(l); setAnotando(null); return true }
+    // Las notas no están en la lista (pesan): se traen al momento para sumar la línea del resultado.
+    const { data: fila, error: e1 } = await supabase.from('leads').select('notas, contacto_intentos').eq('id', l.id).maybeSingle()
+    if (e1) { addToast('No se pudo guardar. Probá de nuevo.', 'error'); return false }
+    const base = { ...l, notas: fila?.notas ?? '', contacto_intentos: fila?.contacto_intentos ?? l.contacto_intentos ?? 0 }
+    // Si recién tocó WhatsApp (ya contó un intento), "Le escribí" / "No contesta" no lo cuentan dos veces.
+    const marcado = recienMarcados.current.get(l.id)
+    if (marcado && Date.now() - marcado < 15 * 60e3 && base.contacto_intentos > 0) base.contacto_intentos -= 1
+    let cambios
+    try { cambios = resultadoContacto(base, tipo, datos, new Date(), profile?.full_name) } catch (e) { addToast(e.message, 'error'); return false }
+    if (!l.vendedor_asignado) cambios.vendedor_asignado = profile.id
+    const { error } = await supabase.from('leads').update(cambios).eq('id', l.id)
+    if (error) { addToast('No se pudo guardar. Probá de nuevo.', 'error'); return false }
+    const { notas: _n, ...enLista } = cambios
+    setLeads(prev => prev.map(x => x.id === l.id ? { ...x, ...enLista } : x))
+    recienMarcados.current.delete(l.id)
+    setAnotando(null)
+    addToast({ escribi: 'Anotado: le escribiste. Vuelve a la lista mañana si no avanza.', no_contesta: 'Anotado: no contesta. Vuelve en 2 días.', visita: 'Visita agendada.', posponer: 'Listo, te lo recuerdo ese día.', perdido: 'Marcado como perdido.' }[tipo], 'success')
+    return true
+  }
+
+  // "/" lleva al buscador desde cualquier lado de la pantalla (como en las apps de escritorio).
+  const buscador = useRef(null)
+  useEffect(() => {
+    const h = (e) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+      e.preventDefault(); buscador.current?.focus(); buscador.current?.select()
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [])
+
+  async function openModal(lead) {
     if (lead) {
       // Empleados no pueden editar si no es su lead
       if (!isAdmin && lead.vendedor_asignado !== profile.id) {
         addToast('No tenés permiso para editar este lead', 'error')
         return
       }
+      // Las notas no vienen en la lista: se traen antes de editar para no pisarlas.
+      const { data: extra } = await supabase.from('leads').select('notas').eq('id', lead.id).maybeSingle()
+      lead = { ...lead, notas: extra?.notas ?? '' }
       setEditingLead(lead)
       setFormData({
         nombre: lead.nombre || '', telefono: lead.telefono || '', email: lead.email || '',
@@ -297,7 +348,8 @@ export default function LeadsPage() {
       <div className="filters-bar">
         <div className="search-input-wrap">
           <Search size={16} />
-          <input placeholder="Buscar nombre, teléfono o modelo..." value={search} onChange={e => setSearch(e.target.value)} />
+          <input ref={buscador} placeholder="Buscar nombre, teléfono o modelo…" value={search} onChange={e => setSearch(e.target.value)} />
+          <kbd className="atajo-buscar" title="Apretá / para buscar">/</kbd>
         </div>
         <select className="filter-select" value={filterEstado} onChange={e => setFilterEstado(e.target.value)}>
           <option value="">Todos los estados</option>
@@ -369,23 +421,24 @@ export default function LeadsPage() {
             <table className="data-table leads-tabla">
               <thead>
                 <tr>
-                  {isAdmin && <th style={{ width: 36 }}><input type="checkbox" checked={selected.length === filtered.length && filtered.length > 0} onChange={toggleSelectAll} /></th>}
+                  {isAdmin && <th style={{ width: 36 }}><input type="checkbox" checked={selected.length > 0 && selected.length === filtered.length} onChange={toggleSelectAll} /></th>}
                   <th data-m="nombre">Nombre</th><th data-m="contacto">Contacto</th><th data-m="paso">Próximo paso</th><th data-m="tel">Teléfono</th><th data-m="modelo">Modelo</th><th data-m="origen">Origen</th><th data-m="estado">Estado</th><th data-m="presu">Presupuesto</th>
                   {isAdmin && <th data-m="vend">Vendedor</th>}<th data-m="cita">Cita</th><th data-m="acc">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 13 : 10}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
-                ) : filtered.map(l => (
-                  <tr key={l.id} className={`clickable ${selected.includes(l.id) ? 'selected' : ''}`}>
-                    {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
+                  <tr><td colSpan={isAdmin ? 13 : 11}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
+                ) : visibles.map(l => (
+                  <Fragment key={l.id}>
+                  <tr className={`clickable ${seleccionados.has(l.id) ? 'selected' : ''} ${anotando === l.id ? 'anotando' : ''}`}>
+                    {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={seleccionados.has(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
                     <td data-m="nombre" className="table-cell-primary" onClick={() => navigate(`/leads/${l.id}`)}>
                       <span className="lead-nombre">{nombreVisible(l)}</span>
                       <span className="lead-etiquetas"><EtiquetasLead l={l} /></span>
                     </td>
                     <td data-m="contacto" onClick={() => navigate(`/leads/${l.id}`)}><EstadoContacto l={l} /></td>
-                    <td data-m="paso" onClick={() => navigate(`/leads/${l.id}`)}><ProximoPaso l={l} /></td>
+                    <td data-m="paso" onClick={() => navigate(`/leads/${l.id}`)}><ProximoPaso p={pasoDe(l)} /></td>
                     <td data-m="tel" onClick={() => navigate(`/leads/${l.id}`)}>{l.telefono || '-'}</td>
                     <td data-m="modelo" onClick={() => navigate(`/leads/${l.id}`)}>{l.modelo_interes || '-'}</td>
                     <td data-m="origen" onClick={() => navigate(`/leads/${l.id}`)}>{ORIGEN_LABELS[l.origen] || l.origen}</td>
@@ -399,14 +452,26 @@ export default function LeadsPage() {
                     <td data-m="cita" className="table-cell-secondary" onClick={() => navigate(`/leads/${l.id}`)}>{l.fecha_agenda ? new Date(l.fecha_agenda).toLocaleDateString('es-AR') : '-'}</td>
                     <td data-m="acc">
                       <div className="table-actions" onClick={e => e.stopPropagation()}>
-                        {l.telefono && getWaLink(l.telefono) && <a href={getWaLink(l.telefono)} target="_blank" rel="noopener" className="btn-icon whatsapp" title="WhatsApp (queda marcado como hablado)" onClick={() => marcarHablado(l)}><MessageCircle size={16} /></a>}
-                        {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar"><Phone size={16} /></a>}
+                        {linkCaliente(l, profile?.full_name) && <a href={linkCaliente(l, profile?.full_name)} target="_blank" rel="noopener noreferrer" className="btn-icon whatsapp" title="WhatsApp con el mensaje listo (queda marcado como hablado)" onClick={() => abrirWhatsApp(l)}><MessageCircle size={16} /></a>}
+                        {l.telefono && <a href={`tel:${l.telefono}`} className="btn-icon phone" title="Llamar" onClick={() => setAnotando(l.id)}><Phone size={16} /></a>}
+                        {['nuevo', 'contactado', 'en_negociacion'].includes(l.estado) && <button className={`btn-icon anotar ${anotando === l.id ? 'activo' : ''}`} title="Anotar cómo te fue" onClick={() => setAnotando(anotando === l.id ? null : l.id)}><ClipboardCheck size={16} /></button>}
                         <button className="btn-icon" title="Editar" onClick={() => openModal(l)}><Edit size={16} /></button>
                         {isAdmin && <button className="btn-icon danger" title="Eliminar" onClick={() => handleDelete(l.id)}><Trash2 size={16} /></button>}
                       </div>
                     </td>
                   </tr>
+                  {anotando === l.id && (
+                    <tr className="fila-resultado"><td colSpan={isAdmin ? 13 : 11}>
+                      <AnotarResultado lead={l} onGuardar={registrarResultado} onCerrar={() => setAnotando(null)} />
+                    </td></tr>
+                  )}
+                  </Fragment>
                 ))}
+                {visibles.length < filtered.length && (
+                  <tr className="fila-mas"><td colSpan={isAdmin ? 13 : 11}>
+                    <button ref={sensorMas} type="button" className="btn btn-ghost btn-sm" onClick={() => setMostrar(m => m + TANDA)}>Mostrando {visibles.length} de {filtered.length} · ver más</button>
+                  </td></tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -425,7 +490,7 @@ export default function LeadsPage() {
                   <span className="kanban-column-count">{items.length}</span>
                 </div>
                 <div className="kanban-cards">
-                  {items.map(l => (
+                  {items.slice(0, 80).map(l => (
                     <div key={l.id} className="kanban-card" onClick={() => navigate(`/leads/${l.id}`)}>
                       <div className="kanban-card-name">{nombreVisible(l)}</div>
                       <EstadoContacto l={l} />
@@ -439,6 +504,7 @@ export default function LeadsPage() {
                       </div>
                     </div>
                   ))}
+                  {items.length > 80 && <div className="kanban-mas">+{items.length - 80} más: usá los filtros o la búsqueda</div>}
                   {items.length === 0 && <div className="empty-state"><p>Vacío</p></div>}
                 </div>
               </div>
@@ -543,9 +609,54 @@ function hace(fecha) {
   return `hace ${d} ${d === 1 ? 'día' : 'días'}`
 }
 
+// Valor por defecto de los selectores de fecha: mañana a las 10:00.
+function mananaALas10() {
+  const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+}
+
+// "¿Cómo te fue?": el resultado del contacto en un clic. El CRM decide cuándo vuelve a aparecer.
+function AnotarResultado({ lead, onGuardar, onCerrar }) {
+  const [modo, setModo] = useState(null)
+  const [fecha, setFecha] = useState(mananaALas10)
+  const [motivo, setMotivo] = useState(MOTIVOS_PERDIDO[0])
+  const [guardando, setGuardando] = useState(false)
+  useEffect(() => { const h = (e) => { if (e.key === 'Escape') onCerrar() }; window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [onCerrar])
+  async function guardar(tipo, datos) { setGuardando(true); const ok = await onGuardar(lead, tipo, datos); if (!ok) setGuardando(false) }
+  return (
+    <div className="anotar">
+      <div className="anotar-botones">
+        <span className="anotar-titulo">¿Cómo te fue con {nombreVisible(lead)}?</span>
+        <button className="btn btn-sm btn-secondary" disabled={guardando} onClick={() => guardar('escribi')}><Check size={14} /> Le escribí</button>
+        <button className="btn btn-sm btn-secondary" disabled={guardando} onClick={() => guardar('no_contesta')}><PhoneOff size={14} /> No contesta</button>
+        <button className={`btn btn-sm ${modo === 'visita' ? 'btn-primary' : 'btn-secondary'}`} disabled={guardando} onClick={() => setModo(modo === 'visita' ? null : 'visita')}><CalendarPlus size={14} /> Agendó visita</button>
+        <button className={`btn btn-sm ${modo === 'posponer' ? 'btn-primary' : 'btn-secondary'}`} disabled={guardando} onClick={() => setModo(modo === 'posponer' ? null : 'posponer')}><Clock size={14} /> Más adelante</button>
+        <button className="btn btn-sm btn-vendido" disabled={guardando} onClick={() => guardar('vendio')}><BadgeCheck size={14} /> Vendió</button>
+        <button className={`btn btn-sm ${modo === 'perdido' ? 'btn-primary' : 'btn-secondary'}`} disabled={guardando} onClick={() => setModo(modo === 'perdido' ? null : 'perdido')}><XCircle size={14} /> Perdido</button>
+        <button className="btn btn-sm btn-ghost anotar-cerrar" onClick={onCerrar} title="Cerrar (Esc)"><X size={14} /></button>
+      </div>
+      {(modo === 'visita' || modo === 'posponer') && (
+        <div className="anotar-extra">
+          <label className="form-label" htmlFor={`f-${lead.id}`}>{modo === 'visita' ? '¿Qué día y a qué hora viene?' : '¿Cuándo le volvés a escribir?'}</label>
+          <input id={`f-${lead.id}`} className="form-input" type="datetime-local" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <button className="btn btn-sm btn-primary" disabled={guardando || !fecha} onClick={() => guardar(modo, { fecha: new Date(fecha).toISOString() })}>Guardar</button>
+        </div>
+      )}
+      {modo === 'perdido' && (
+        <div className="anotar-extra">
+          <label className="form-label" htmlFor={`m-${lead.id}`}>¿Por qué se perdió?</label>
+          <select id={`m-${lead.id}`} className="form-input" value={motivo} onChange={(e) => setMotivo(e.target.value)}>
+            {MOTIVOS_PERDIDO.map((m) => <option key={m} value={m}>{m}</option>)}
+          </select>
+          <button className="btn btn-sm btn-primary" disabled={guardando} onClick={() => guardar('perdido', { motivo })}>Marcar perdido</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 // Qué hay que hacer con el lead y cuándo.
-function ProximoPaso({ l }) {
-  const p = proximoPaso(l)
+function ProximoPaso({ p }) {
   if (!p.texto) return <span className="table-cell-secondary">-</span>
   return <span className={`paso-pill ${p.tono}`}>{p.texto}</span>
 }

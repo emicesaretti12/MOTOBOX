@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, traerTodos } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
+import { aplicarCambio } from '../lib/listaLeads'
 
 export const CAMPOS_LEAD = 'id, nombre, telefono, email, notas, modelo_interes, forma_pago, anticipo, usada_detalle, monto_aprobado, ' +
   'bcra_resultado, estado_dni, estado, origen, prioridad, puntaje_compra, puntaje_motivo, created_at, updated_at, fecha_agenda, ' +
   'caliente_at, caliente_atendido_at, caliente_motivo, dni_actualizado_at, duplicado_de, proximo_contacto_at, ultimo_contacto_at, contacto_intentos, ' +
   'vendedor_asignado, sendpulse_contact_id, vendedor:profiles!vendedor_asignado(full_name)'
+const COLUMNAS_MOVIL = CAMPOS_LEAD.split(',').map((c) => c.trim()).filter((c) => /^[a-z_]+$/.test(c))
 
 // Leads del usuario (todos si es admin), en vivo: se recargan al cambiar algo, al volver a la app y cada 2 minutos.
 export function useLeads({ abiertos = false } = {}) {
@@ -31,11 +33,15 @@ export function useLeads({ abiertos = false } = {}) {
     cargar()
     let t
     const canal = supabase.channel(`movil-leads-${abiertos ? 'a' : 't'}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, () => { clearTimeout(t); t = setTimeout(cargar, 800) })
+      // Cada cambio se aplica a la fila que cambió (antes se volvían a bajar todos los leads por cada mensaje del bot).
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'leads' }, (ev) => {
+        const visible = (f) => !f.duplicado_de && (isAdmin || f.vendedor_asignado === profile?.id) && (!abiertos || ['nuevo', 'contactado', 'en_negociacion'].includes(f.estado))
+        setLeads((prev) => (prev ? aplicarCambio(prev, ev, { visible, columnas: COLUMNAS_MOVIL, nombreVendedor: () => null }) : prev))
+      })
       .subscribe()
     return () => { clearTimeout(t); supabase.removeChannel(canal) }
-  }, [cargar, abiertos])
-  useRefrescoAuto(() => cargar(), 120000)
+  }, [cargar, abiertos, isAdmin, profile?.id])
+  useRefrescoAuto(() => cargar(), 300000)
 
   // Cambio optimista (la pantalla se actualiza al instante y después confirma con la base).
   const actualizarLocal = useCallback((id, cambios) => {
