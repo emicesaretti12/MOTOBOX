@@ -30,9 +30,11 @@ describe('reloj', () => {
 describe('pasos', () => {
   it('p1: a la hora, si no dijo cómo paga', () => {
     expect(decidir(lead({ bot_ultimo_evento_at: hace(0.5) }), [], AHORA, CFG)).toBeNull()
-    expect(decidir(lead(), [], AHORA, CFG)).toEqual({ paso: 'p1_sin_respuesta', canal: 'instagram', tipo: 'texto', texto: 'P1 Juan' })
-    // Si ya dijo la forma de pago, no hay p1.
-    expect(decidir(lead({ forma_pago: 'cuotas' }), [], AHORA, CFG)).toBeNull()
+    // Sin moto conocida usa el texto configurado.
+    expect(decidir(lead({ modelo_interes: null }), [], AHORA, CFG)).toEqual({ paso: 'p1_sin_respuesta', canal: 'instagram', tipo: 'texto', texto: 'P1 Juan' })
+    // Si ya dijo la forma de pago, no hay p1 (al que financia y no mandó el DNI se le pide el DNI).
+    expect(decidir(lead({ forma_pago: 'cuotas' }), [], AHORA, CFG)).toMatchObject({ paso: 'p1d_falta_dni' })
+    expect(decidir(lead({ forma_pago: 'cuotas', estado_dni: 'pendiente' }), [], AHORA, CFG)).toBeNull()
   })
 
   it('p2: entre las 18 y 23,5 h, por cualquier canal', () => {
@@ -228,5 +230,31 @@ describe('seguimiento según el chat', () => {
     expect(modeloValido('pendiente')).toBe(false)
     expect(modeloValido('Keller Crono Full')).toBe(true)
     expect(completarTexto('¿Querés pasar a ver {moto}?', { nombre: 'Marta', modelo_interes: 'pendiente' } as never)).toBe('¿Querés pasar a ver la moto que consultaste?')
+  })
+})
+
+describe('pasos que completan lo que falta', () => {
+  it('financia y no mandó el DNI: se lo pide con el motivo', () => {
+    const d = decidir(lead({ forma_pago: 'cuotas', bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)
+    expect(d).toMatchObject({ paso: 'p1d_falta_dni' })
+    expect(d && 'texto' in d && d.texto).toMatch(/^Juan, para ver si te sale el crédito solo necesito tu DNI/)
+  })
+  it('ya mandó el DNI (pendiente) o lo rechazaron: no se lo vuelve a pedir', () => {
+    expect(decidir(lead({ forma_pago: 'cuotas', estado_dni: 'pendiente', bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)).not.toMatchObject({ paso: 'p1d_falta_dni' })
+    expect(decidir(lead({ forma_pago: 'cuotas', estado_dni: 'rechazado', bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)).not.toMatchObject({ paso: 'p1d_falta_dni' })
+  })
+  it('paga con tarjeta y no dijo qué moto: se le pregunta', () => {
+    expect(decidir(lead({ forma_pago: 'tarjeta', modelo_interes: null, bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)).toMatchObject({ paso: 'p1m_falta_moto' })
+    expect(decidir(lead({ forma_pago: 'tarjeta', modelo_interes: 'Honda Wave S', bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)).not.toMatchObject({ paso: 'p1m_falta_moto' })
+  })
+  it('sin nombre el texto no arranca con una coma', () => {
+    const d = decidir(lead({ nombre: null, forma_pago: 'tarjeta', modelo_interes: null, bot_ultimo_evento_at: hace(2) }), [], AHORA, CFG)
+    expect(d && 'texto' in d && d.texto).toMatch(/^¿qué moto te gustaría\?/)
+  })
+  it('a la hora, si ya sabemos la moto, la nombra y pregunta cómo la paga (sin precios)', () => {
+    const d = decidir(lead({ modelo_interes: 'Honda Wave S' }), [], AHORA, CFG)
+    expect(d).toMatchObject({ paso: 'p1_sin_respuesta' })
+    expect(d && 'texto' in d && d.texto).toMatch(/^¿Seguís por ahí\? 🙌 La Honda Wave S la podés sacar/)
+    expect(d && 'texto' in d && d.texto).not.toMatch(/\$|precio de contado/)
   })
 })

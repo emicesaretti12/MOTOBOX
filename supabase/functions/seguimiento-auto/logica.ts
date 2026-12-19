@@ -83,6 +83,18 @@ export const PASOS: Paso[] = [
     aplica: (l) => esRechazado(l) && !yaAtendido(l),
   },
   {
+    // Eligió financiar con DNI (o anticipo + cuotas) y nunca mandó el DNI: se lo pide de nuevo, con el motivo.
+    clave: 'p1d_falta_dni', desdeHoras: 1.5, hastaHoras: 23, canales: ['instagram', 'whatsapp'], tipo: 'texto',
+    aplica: (l) => (l.forma_pago === 'cuotas' || l.forma_pago === 'anticipo_cuotas') && !l.estado_dni && !l.bcra_resultado &&
+      !esRechazado(l) && (l.estado === 'nuevo' || l.estado === 'contactado'),
+  },
+  {
+    // Dijo que paga de contado o con tarjeta pero no qué moto: se le pregunta, así el asesor le pasa fotos y precio.
+    clave: 'p1m_falta_moto', desdeHoras: 1.5, hastaHoras: 23, canales: ['instagram', 'whatsapp'], tipo: 'texto',
+    aplica: (l) => (l.forma_pago === 'contado' || l.forma_pago === 'tarjeta') && !modeloValido((l.modelo_interes ?? '').trim()) &&
+      (l.estado === 'nuevo' || l.estado === 'contactado'),
+  },
+  {
     // Empezó a hablar y no dijo cómo paga: se le recuerda a la hora.
     clave: 'p1_sin_respuesta', desdeHoras: 1, hastaHoras: 23, canales: ['instagram', 'whatsapp'], tipo: 'texto',
     aplica: (l) => !l.forma_pago && (l.estado === 'nuevo' || l.estado === 'contactado'),
@@ -121,7 +133,11 @@ export const TEXTOS_POR_DEFECTO: Record<string, string> = {
   p2_antes_24h_caliente: 'Hola {nombre}! ¿Seguís con ganas de {moto}? Si querés te la reservo y pasás a verla por Santa Rosa 4227 (lunes a sábado de 9 a 19). ¿Qué día te queda bien?',
   p2_antes_24h_dni: 'Hola {nombre}! Mientras revisamos tu DNI, te cuento que con tarjeta de crédito (aceptamos todas, con Naranja hay cuotas bajas) o con un anticipo + cuotas la podés sacar sin esperar la aprobación. ¿Te sirve alguna?',
   // Neutros a propósito: no vuelven a preguntar algo que el cliente quizás ya contestó en el chat.
-  p1_sin_respuesta: '¿Seguís por ahí? 🙌 Cuando quieras seguimos por acá: te paso el precio de contado o te cuento cómo sacarla con tarjeta (la mejor para financiar es Naranja).',
+  p1_sin_respuesta: '¿Seguís por ahí? 🙌 Contame qué moto te gustó y cómo la pensás pagar, así te ayudo a elegir la mejor opción y el asesor te pasa el precio actualizado.',
+  // Mismo paso cuando ya sabemos qué moto quiere (sin precios: los pasa el asesor).
+  p1_sin_respuesta_moto: '¿Seguís por ahí? 🙌 {moto_may} la podés sacar con tarjeta (con Naranja hay cuotas bajas), con anticipo + tarjeta, de contado o en cuotas con DNI. ¿Cómo te gustaría pagarla? Así el asesor te pasa el precio actualizado.',
+  p1d_falta_dni: '{nombre}, para ver si te sale el crédito solo necesito tu DNI (los números, sin puntos). Lo consultamos sin compromiso y en unos minutos te aviso por acá 🙌',
+  p1m_falta_moto: '{nombre}, ¿qué moto te gustaría? Así el asesor te manda fotos, colores y el precio actualizado por acá 🙌',
   p2_antes_24h: 'Hola {nombre}! ¿Pudiste pensar lo de {moto}? Si querés seguimos por acá y te ayudo a elegir la mejor forma de pago 🙌',
 }
 
@@ -172,8 +188,10 @@ export function completarTexto(plantilla: string, l: LeadSeguimiento): string {
   const moto = modeloValido(modelo) ? `la ${modelo}` : 'la moto que consultaste'
   return plantilla
     .replace(/\{nombre\}/g, nombre)
+    .replace(/\{moto_may\}/g, moto.charAt(0).toUpperCase() + moto.slice(1))
     .replace(/\{moto\}/g, moto)
     .replace(/Hola\s+!/g, 'Hola!')
+    .replace(/^\s*,\s*/, '')
     .replace(/\s{2,}/g, ' ')
     .trim()
 }
@@ -211,7 +229,10 @@ export function decidir(l: LeadSeguimiento, previos: EnvioPrevio[], ahora: Date,
     if (!paso.aplica(l)) continue
     if (paso.tipo === 'texto') {
       const porSegmento = `${paso.clave}_${segmento(l)}`
-      const plantilla = cfg.textos[porSegmento] ?? TEXTOS_POR_DEFECTO[porSegmento] ?? cfg.textos[paso.clave] ?? TEXTOS_POR_DEFECTO[paso.clave]
+      const conMoto = modeloValido((l.modelo_interes ?? '').trim()) ? `${paso.clave}_moto` : ''
+      const plantilla = cfg.textos[porSegmento] ?? TEXTOS_POR_DEFECTO[porSegmento] ??
+        (conMoto ? cfg.textos[conMoto] ?? TEXTOS_POR_DEFECTO[conMoto] : undefined) ??
+        cfg.textos[paso.clave] ?? TEXTOS_POR_DEFECTO[paso.clave]
       if (!plantilla) continue
       return { paso: paso.clave, canal, tipo: 'texto', texto: completarTexto(plantilla, l) }
     }
