@@ -166,7 +166,7 @@ export default function SalesPage() {
 
       <div className="card">
         <div className="card-body-flush">
-          <table className="data-table">
+          <table className="data-table tabla-tarjetas">
             <thead>
               <tr><th>Fecha</th><th>Cliente</th><th>Moto</th><th>Vendedor</th><th>Precio</th><th>Pago</th>{isAdmin && <th>Acciones</th>}</tr>
             </thead>
@@ -175,14 +175,14 @@ export default function SalesPage() {
                 <tr><td colSpan={isAdmin ? 7 : 6}><div className="empty-state"><p>Todavía no hay ventas. Tocá «Nueva venta» o marcá «Vendido» en la ficha de un lead.</p></div></td></tr>
               ) : filtered.map(s => (
                 <tr key={s.id}>
-                  <td>{fmtDate(s.fecha_venta)}</td>
-                  <td className="table-cell-primary">{s.lead?.nombre || '-'}</td>
-                  <td>{s.moto ? `${s.moto.marca} ${s.moto.modelo}` : s.modelo || '-'}</td>
-                  <td className="table-cell-secondary">{s.vendedor?.full_name || '-'}</td>
-                  <td className="table-cell-primary">{fmt$(s.precio_venta)}</td>
-                  <td>{PAGO_LABELS[s.metodo_pago] || s.metodo_pago || '-'}</td>
+                  <td data-label="Fecha">{fmtDate(s.fecha_venta)}</td>
+                  <td className="table-cell-primary tarjeta-titulo">{s.lead?.nombre || '-'}</td>
+                  <td data-label="Moto">{s.moto ? `${s.moto.marca} ${s.moto.modelo}` : s.modelo || '-'}</td>
+                  <td className="table-cell-secondary" data-label="Vendedor">{s.vendedor?.full_name || '-'}</td>
+                  <td className="table-cell-primary" data-label="Precio">{fmt$(s.precio_venta)}</td>
+                  <td data-label="Pago">{PAGO_LABELS[s.metodo_pago] || s.metodo_pago || '-'}</td>
                   {isAdmin && (
-                    <td>
+                    <td className="tarjeta-acciones">
                       <div className="table-actions">
                         <button className="btn-icon" title="Editar" onClick={() => openModal(s)}><Edit size={16} /></button>
                         <button className="btn-icon danger" title="Eliminar" onClick={() => handleDelete(s.id)}><Trash2 size={16} /></button>
