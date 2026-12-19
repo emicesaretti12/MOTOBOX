@@ -2654,7 +2654,7 @@ body {
   text-transform: capitalize;
 }
 
-.agenda-day-date { font-size: 0.6875rem; color: var(--gray-500); text-transform: capitalize; }
+.agenda-day-date { font-size: 0.6875rem; color: var(--gray-500); }
 
 .agenda-day-count {
   font-size: 0.6875rem;

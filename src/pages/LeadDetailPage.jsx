@@ -13,7 +13,15 @@ import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { primerMensaje } from '../lib/calientes'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 
-const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En Negociación', venta_cerrada: 'Venta Cerrada', perdido: 'Perdido' }
+// Una línea del historial en castellano: "Lead creado", estados con su nombre y quién lo hizo (o el sistema).
+function textoHistorial(h) {
+  const quien = h.usuario?.full_name || 'El sistema'
+  if (/creaci[oó]n de lead/i.test(h.campo)) return <><strong>{quien}</strong> creó el lead</>
+  const valor = (v) => (h.campo === 'Estado' ? STATUS_LABELS[v] || v : v) || '(vacío)'
+  return <><strong>{quien}</strong> cambió <span className="highlight">{h.campo}</span>: {valor(h.valor_anterior)} → {valor(h.valor_nuevo)}</>
+}
+
+const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
 const TIPO_LABELS = { llamada: 'Llamada', whatsapp: 'WhatsApp', email: 'Email', visita: 'Visita', otro: 'Otro' }
 const PIPELINE = ['nuevo', 'contactado', 'en_negociacion', 'venta_cerrada']
 const TIPO_ICONS = { llamada: Phone, whatsapp: MessageCircle, email: Mail, visita: MapPin, otro: MoreHorizontal }
@@ -224,7 +232,7 @@ export default function LeadDetailPage() {
       <div className="detail-grid">
         {/* Info Card */}
         <div className="card">
-          <div className="card-header"><h3>Información del Lead</h3></div>
+          <div className="card-header"><h3>Datos del lead</h3></div>
           <div className="card-body">
             <div className="detail-row"><span className="detail-label">Nombre</span><span className="detail-value">{lead.nombre}</span></div>
             <div className="detail-row"><span className="detail-label">Teléfono</span><span className="detail-value">{lead.telefono || '-'}</span></div>
@@ -237,7 +245,7 @@ export default function LeadDetailPage() {
             <div className="detail-row"><span className="detail-label">Prioridad</span><span className="detail-value"><span className={`badge badge-prioridad-${lead.prioridad || 'media'}`}>{{ alta: 'Alta', media: 'Media', baja: 'Baja' }[lead.prioridad] || 'Media'}</span></span></div>
             <div className="detail-row"><span className="detail-label">Prob. de compra</span><span className="detail-value">{lead.puntaje_compra != null ? <><span className={`badge badge-puntaje badge-puntaje-${nivelPuntaje(lead.puntaje_compra)}`}>{lead.puntaje_compra}/100</span>{lead.puntaje_motivo ? <span className="detail-sub"> {lead.puntaje_motivo}</span> : null}</> : '-'}{lead.duplicado_de ? <> · <button type="button" className="btn-link" onClick={() => navigate(`/leads/${lead.duplicado_de}`)}>Duplicado: ver el lead principal</button></> : null}</span></div>
             <div className="detail-row"><span className="detail-label">Forma de pago</span><span className="detail-value">{lead.forma_pago ? <span className={`badge badge-pago-${lead.forma_pago}`}>{FORMA_PAGO_LABELS[lead.forma_pago] || lead.forma_pago}</span> : '-'}{lead.anticipo ? ` · anticipo ${lead.anticipo}` : ''}</span></div>
-            <div className="detail-row"><span className="detail-label">Cita Agendada</span><span className="detail-value">{lead.fecha_agenda ? fmtDate(lead.fecha_agenda) : 'Sin agendar'}</span></div>
+            <div className="detail-row"><span className="detail-label">Cita agendada</span><span className="detail-value">{lead.fecha_agenda ? fmtDate(lead.fecha_agenda) : 'Sin agendar'}</span></div>
             <div className="detail-row"><span className="detail-label">Notas</span><span className="detail-value">{lead.notas || '-'}</span></div>
             <div className="detail-row"><span className="detail-label">Creado</span><span className="detail-value">{fmtDate(lead.created_at)}</span></div>
             <div className="detail-row"><span className="detail-label">Actualizado</span><span className="detail-value">{fmtDate(lead.updated_at)}</span></div>
@@ -274,13 +282,13 @@ export default function LeadDetailPage() {
           {/* Historial de Cambios */}
           {historial.length > 0 && (
             <div className="card">
-              <div className="card-header"><h3>Historial de Cambios</h3></div>
+              <div className="card-header"><h3>Historial de cambios</h3></div>
               <div className="card-body">
                 {historial.map(h => (
                   <div key={h.id} className="feed-item">
                     <div className="feed-icon"><Edit size={12} /></div>
                     <div className="feed-body">
-                      <div className="feed-text"><strong>{h.usuario?.full_name}</strong> cambió <span className="highlight">{h.campo}</span>: {h.valor_anterior || '(vacío)'} → {h.valor_nuevo || '(vacío)'}</div>
+                      <div className="feed-text">{textoHistorial(h)}</div>
                       <div className="feed-time">{fmtDate(h.created_at)}</div>
                     </div>
                   </div>
@@ -295,7 +303,7 @@ export default function LeadDetailPage() {
       {showEditModal && (
         <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header"><h3>Editar Lead</h3><button className="modal-close" onClick={() => setShowEditModal(false)}><X size={18} /></button></div>
+            <div className="modal-header"><h3>Editar lead</h3><button className="modal-close" onClick={() => setShowEditModal(false)}><X size={18} /></button></div>
             <form onSubmit={handleEditSave}>
               <div className="modal-body">
                 <div className="form-row">
@@ -332,7 +340,7 @@ export default function LeadDetailPage() {
       {showIntModal && (
         <div className="modal-overlay" onClick={() => setShowIntModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header"><h3>Nueva Interacción</h3><button className="modal-close" onClick={() => setShowIntModal(false)}><X size={18} /></button></div>
+            <div className="modal-header"><h3>Nueva interacción</h3><button className="modal-close" onClick={() => setShowIntModal(false)}><X size={18} /></button></div>
             <form onSubmit={handleIntSave}>
               <div className="modal-body">
                 <div className="form-group">

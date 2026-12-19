@@ -148,7 +148,7 @@ function PasoMeta({ conexion, alRecargar, alTerminar, alSaltar }) {
         {metaHabilitado() ? (
           <button type="button" className="alta-btn alta-btn-meta" onClick={irAFacebook}><Facebook size={18} /> Conectar con Facebook</button>
         ) : (
-          <div className="alta-aviso">La conexión directa con Meta se está habilitando. Podés seguir y conectarla después desde Configuración.</div>
+          <div className="alta-aviso">La conexión directa con Meta se está habilitando. Podés seguir y conectarla después desde Conexiones, en el menú de Administración.</div>
         )}
         <div className="alta-acciones">
           <button type="button" className="alta-btn alta-btn-texto" onClick={alSaltar}>Lo hago después</button>

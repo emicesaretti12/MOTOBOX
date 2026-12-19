@@ -149,6 +149,8 @@ export default function Layout() {
     setTimeout(() => window.dispatchEvent(new CustomEvent('open-new-lead')), location.pathname === '/leads' ? 0 : 150)
   }
 
+  const accionPagina = getPageActions()
+
   const initials = profile?.full_name
     ? profile.full_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
     : '??'
@@ -224,8 +226,9 @@ export default function Layout() {
             <kbd>Ctrl K</kbd>
           </button>
           <div className="topbar-actions">
-            {getPageActions()}
-            {location.pathname !== '/leads' && <button type="button" className="topbar-icono principal" title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
+            {accionPagina}
+            {/* Con una acción propia de la página (ej. Nuevo usuario) el "+" de nuevo lead queda discreto: un solo botón azul por pantalla. */}
+            {location.pathname !== '/leads' && <button type="button" className={`topbar-icono ${accionPagina ? '' : 'principal'}`} title="Nuevo lead" aria-label="Nuevo lead" onClick={nuevoLead}><Plus size={18} /></button>}
             <Link to="/hoy" className="topbar-icono" title="Para vender hoy" aria-label="Pendientes para vender hoy">
               <Bell size={18} />
               {calientes > 0 && <span className="topbar-badge">{calientes > 99 ? '99+' : calientes}</span>}

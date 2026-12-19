@@ -15,8 +15,8 @@ export const LEAD_STATUS = {
 export const LEAD_STATUS_LABELS = {
   nuevo: 'Nuevo',
   contactado: 'Contactado',
-  en_negociacion: 'En Negociación',
-  venta_cerrada: 'Venta Cerrada',
+  en_negociacion: 'En negociación',
+  venta_cerrada: 'Venta cerrada',
   perdido: 'Perdido'
 }
 
@@ -132,7 +132,7 @@ export const INVENTORY_STATUS_LABELS = {
   disponible: 'Disponible',
   vendido: 'Vendido',
   reservado: 'Reservado',
-  en_reparacion: 'En Reparación',
+  en_reparacion: 'En reparación',
 };
 
 export const INVENTORY_STATUS_COLORS = {

@@ -85,7 +85,9 @@ export default function AlertaCalientes() {
   }, [profile?.id, isAdmin])
 
   // En "Para vender hoy" ya está la lista completa: acá solo avisamos y llevamos ahí.
-  if (leads.length === 0 || location.pathname === '/hoy') return null
+  // Tampoco en las pantallas de configuración (usuarios, web, sorteo, perfil): ahí distrae y no ayuda a vender.
+  const sinAviso = ['/hoy', '/usuarios', '/web-config', '/sorteo', '/perfil'].includes(location.pathname)
+  if (leads.length === 0 || sinAviso) return null
 
   return (
     <div className="alerta-calientes compacta">
@@ -93,7 +95,7 @@ export default function AlertaCalientes() {
         <Flame size={16} /> {leads.length === 1 ? '1 lead listo para comprar sin contactar' : `${leads.length} leads listos para comprar sin contactar`}
       </span>
       {permiso === 'default' && (
-        <button className="btn-link" onClick={() => Notification.requestPermission().then(setPermiso)}>
+        <button className="btn btn-sm btn-ghost alerta-avisos" onClick={() => Notification.requestPermission().then(setPermiso)}>
           <BellRing size={14} /> Activar avisos
         </button>
       )}
