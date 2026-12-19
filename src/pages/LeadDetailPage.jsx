@@ -194,7 +194,7 @@ export default function LeadDetailPage() {
       {(() => { const t = getLeadTemp(lead, interacciones.length); return (
         <div className="lead-temp-badge" style={{ background: t.bg, borderLeft: `3px solid ${t.color}`, padding: '8px 14px', borderRadius: '8px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <span style={{ fontWeight: 600, color: t.color, fontSize: '0.875rem' }}>{t.label}</span>
-          <span style={{ fontSize: '0.75rem', color: '#71717A' }}>{interacciones.length} interacciones · Creado {fmtDate(lead.created_at)}</span>
+          <span style={{ fontSize: '0.75rem', color: '#71717A' }}>{interacciones.length} {interacciones.length === 1 ? 'interacción' : 'interacciones'} · Creado {fmtDate(lead.created_at)}</span>
         </div>
       ) })()}
 
