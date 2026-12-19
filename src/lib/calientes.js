@@ -23,7 +23,7 @@ export function ordenarCalientes(leads) {
   return [...leads].sort((a, b) => t(b) - t(a))
 }
 
-function primerNombre(n) {
+export function primerNombre(n) {
   const p = String(n || '').replace(/[^\p{L}\s]/gu, ' ').trim().split(/\s+/)[0] || ''
   if (!p || p.length < 2 || /^sin$/i.test(p)) return ''
   return p[0].toUpperCase() + p.slice(1).toLowerCase()
@@ -56,10 +56,11 @@ export function linkCaliente(l, vendedor) {
   return t ? `https://wa.me/${t}?text=${encodeURIComponent(mensajeCaliente(l, vendedor))}` : null
 }
 
-// Nombre para mostrar: los que llegaron sin nombre se ven como "Lead nuevo de WhatsApp/Instagram".
+// Nombre para mostrar: los que llegaron sin nombre (o con un nombre de perfil sin letras, como "." o un emoji)
+// se ven como "Lead nuevo de WhatsApp/Instagram".
 export function nombreVisible(l) {
   const n = String(l?.nombre || '').trim()
-  if (n && !/^sin nombre/i.test(n) && !/^cliente$/i.test(n)) return n
+  if (n && /\p{L}/u.test(n) && !/^sin nombre/i.test(n) && !/^cliente$/i.test(n)) return n
   const canal = l?.origen === 'instagram' ? 'Instagram' : l?.origen === 'whatsapp' ? 'WhatsApp' : ''
   return canal ? `Lead nuevo de ${canal}` : 'Lead nuevo'
 }
