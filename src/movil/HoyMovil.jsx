@@ -93,5 +93,5 @@ export function ColaHoyMovil({ leads, error, actualizarLocal }) {
 
 // La pestaña "Hoy" ahora es la vista "Para hoy" de Leads (los links y avisos viejos siguen andando).
 export default function HoyMovil() {
-  return <Navigate to="/leads?vista=hoy" replace />
+  return <Navigate to="/leads?contacto=hablar_hoy" replace />
 }

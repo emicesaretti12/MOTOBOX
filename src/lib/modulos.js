@@ -11,9 +11,9 @@ import { tieneModulo } from './cuenta'
 
 export function modulosPrincipales(cuenta = null) {
   return [
-    { to: '/leads?vista=hoy', titulo: 'Leads para hoy', corto: 'Para hoy', desc: 'A quién hablarle primero', Icono: Target, tono: 'azul', clave: 'hoy' },
+    { to: '/leads?contacto=hablar_hoy', titulo: 'Hablarles hoy', corto: 'Hablarles hoy', desc: 'A quién hablarle primero', Icono: Target, tono: 'azul', clave: 'hoy' },
     { to: '/agente', titulo: 'Chats y agente', corto: 'Chats', desc: 'WhatsApp e Instagram en vivo', Icono: MessagesSquare, tono: 'celeste', clave: 'chats' },
-    { to: '/leads?vista=todos', titulo: 'Leads', desc: 'Todos los interesados', Icono: Users, tono: 'navy', clave: 'leads' },
+    { to: '/leads', titulo: 'Leads', desc: 'Todos los interesados', Icono: Users, tono: 'navy', clave: 'leads' },
     { to: '/agenda', titulo: 'Agenda', desc: 'Visitas y seguimientos', Icono: CalendarDays, tono: 'violeta', clave: 'agenda' },
     { to: '/ventas', titulo: 'Ventas', desc: 'Registrar y ver ventas', Icono: DollarSign, tono: 'verde', clave: 'ventas' },
     { to: '/inventario', titulo: 'Inventario', desc: 'Unidades en stock', Icono: Package, tono: 'ambar', clave: 'stock' },

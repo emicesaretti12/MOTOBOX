@@ -8,8 +8,7 @@ import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, de
 import { yaContactado, nombreVisible } from '../lib/calientes'
 import { useRefrescoAuto } from '../hooks/useRefrescoAuto'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
-import { colaDeHoy } from '../lib/hoy'
-import { ColaHoy } from './HoyPage'
+import { proximoPaso, hayQueHablarHoy, habladoHoy } from '../lib/hoy'
 import RegistrarVenta from '../components/RegistrarVenta'
 
 const STATUS_LABELS = { nuevo: 'Nuevo', contactado: 'Contactado', en_negociacion: 'En negociación', venta_cerrada: 'Venta cerrada', perdido: 'Perdido' }
@@ -43,10 +42,6 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState('table')
   const [params, setParams] = useSearchParams()
-  // Una sola sección de leads con dos vistas: "Para hoy" (a quién hablarle ahora) y "Todos los leads" (la base completa).
-  // Las dos usan la misma lista: lo que se cambia en una se ve en la otra al instante.
-  const vista = params.get('vista') || (params.get('q') ? 'todos' : 'hoy')
-  function cambiarVista(v) { setParams((p) => { const n = new URLSearchParams(p); n.set('vista', v); return n }, { replace: true }) }
   const [venta, setVenta] = useState(null)
   const [search, setSearch] = useState(() => params.get('q') || '')
   // La búsqueda de la barra de arriba llega como ?q=
@@ -57,24 +52,16 @@ export default function LeadsPage() {
   const [filterDni, setFilterDni] = useState('')
   const [filterPrioridad, setFilterPrioridad] = useState('')
   const [filterBcra, setFilterBcra] = useState('')
-  const [orden, setOrden] = useState('actividad')
+  const [orden, setOrden] = useState('urgente')
   const [verDuplicados, setVerDuplicados] = useState(false)
   // Filtros secundarios agrupados en un solo botón: cuántos están puestos y cómo sacarlos todos.
   const filtrosActivos = [filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra].filter(Boolean).length + (verDuplicados ? 1 : 0)
-  // El panel de filtros se cierra al hacer clic afuera o con Escape, como un menú de escritorio.
-  useEffect(() => {
-    const cerrar = (e) => {
-      const d = document.querySelector('details.filtros-mas[open]')
-      if (d && (e.key === 'Escape' || (e.type === 'mousedown' && !d.contains(e.target)))) d.open = false
-    }
-    document.addEventListener('mousedown', cerrar)
-    document.addEventListener('keydown', cerrar)
-    return () => { document.removeEventListener('mousedown', cerrar); document.removeEventListener('keydown', cerrar) }
-  }, [])
   function limpiarFiltros() {
     setFilterEstado(''); setFilterOrigen(''); setFilterVendedor(''); setFilterDni(''); setFilterPrioridad(''); setFilterBcra(''); setVerDuplicados(false)
   }
   const [filtroContacto, setFiltroContacto] = useState(() => params.get('contacto') || '')
+  // Los accesos del Inicio y la campanita llegan con ?contacto= (ej. hablar_hoy)
+  useEffect(() => { const c = params.get('contacto'); if (c != null) setFiltroContacto(c) }, [params])
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingLead, setEditingLead] = useState(null)
   const [formData, setFormData] = useState(EMPTY_LEAD)
@@ -129,18 +116,25 @@ export default function LeadsPage() {
     if (filterDni && filterDni !== 'sin_dni' && l.estado_dni !== filterDni) return false
     if (filterPrioridad && (l.prioridad || 'media') !== filterPrioridad) return false
     if (filterBcra && l.bcra_resultado !== filterBcra) return false
-    if (filtroContacto === 'sin_hablar' && yaContactado(l)) return false
-    if (filtroContacto === 'hablados' && !yaContactado(l)) return false
+    const abierto = ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)
+    if (filtroContacto === 'sin_hablar' && (yaContactado(l) || !abierto)) return false
+    if (filtroContacto === 'hablados' && (!yaContactado(l) || !abierto)) return false
+    if (filtroContacto === 'hablar_hoy' && !hayQueHablarHoy(l)) return false
+    if (filtroContacto === 'atrasados' && proximoPaso(l).clave !== 'atrasado') return false
+    if (filtroContacto === 'hablados_hoy' && !habladoHoy(l)) return false
     return true
-  }).sort((a, b) => orden === 'puntaje' ? (b.puntaje_compra ?? -1) - (a.puntaje_compra ?? -1) : 0),
+  }).sort((a, b) => orden === 'puntaje' ? (b.puntaje_compra ?? -1) - (a.puntaje_compra ?? -1)
+    : orden === 'urgente' ? (proximoPaso(a).orden - proximoPaso(b).orden) || ((b.prioridad === 'alta') - (a.prioridad === 'alta'))
+    : 0),
   [leads, search, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
 
   // Para los contadores de "Sin hablar" / "Ya hablados": abiertos y sin duplicados.
   const abiertos = useMemo(() => leads.filter(l => !l.duplicado_de && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)), [leads])
   const cuentaSinHablar = abiertos.filter(l => !yaContactado(l)).length
   const cuentaHablados = abiertos.filter(l => yaContactado(l)).length
-  const paraHoy = useMemo(() => colaDeHoy(leads).total, [leads])
-  const totalLeads = useMemo(() => leads.filter(l => !l.duplicado_de).length, [leads])
+  const cuentaHablarHoy = abiertos.filter(l => hayQueHablarHoy(l)).length
+  const cuentaHabladosHoy = leads.filter(l => !l.duplicado_de && habladoHoy(l)).length
+  const cuentaAtrasados = abiertos.filter(l => proximoPaso(l).clave === 'atrasado').length
 
   // Abrir el WhatsApp de un lead cuenta como que le escribió: así todos ven a quién ya se le habló.
   async function marcarHablado(l) {
@@ -283,21 +277,19 @@ export default function LeadsPage() {
   return (
     <div className="leads-pagina">
       {venta && <RegistrarVenta lead={venta} onClose={() => setVenta(null)} onGuardada={() => { setLeads(prev => prev.map(x => x.id === venta.id ? { ...x, estado: 'venta_cerrada' } : x)); setVenta(null) }} />}
-      <div className="leads-vistas" role="tablist" aria-label="Vista de leads">
-        <button type="button" role="tab" aria-selected={vista === 'hoy'} className={`leads-vista ${vista === 'hoy' ? 'activa' : ''}`} onClick={() => cambiarVista('hoy')}>
-          Para hoy <span className="leads-vista-n">{paraHoy}</span>
-        </button>
-        <button type="button" role="tab" aria-selected={vista === 'todos'} className={`leads-vista ${vista === 'todos' ? 'activa' : ''}`} onClick={() => cambiarVista('todos')}>
-          Todos los leads <span className="leads-vista-n">{totalLeads}</span>
-        </button>
-      </div>
-
-      {vista === 'hoy' && <ColaHoy leads={leads} setLeads={setLeads} />}
-
-      {vista === 'todos' && <>
-      <div className="contacto-chips" role="group" aria-label="A quién ya se le habló">
-        {[['', 'Todos'], ['sin_hablar', `Sin hablar (${cuentaSinHablar})`], ['hablados', `Ya hablados (${cuentaHablados})`]].map(([v, t]) => (
-          <button key={v || 'todos'} type="button" className={`contacto-chip ${v} ${filtroContacto === v ? 'activo' : ''}`} aria-pressed={filtroContacto === v} onClick={() => setFiltroContacto(v)}>{t}</button>
+      {/* De un vistazo: a quién hay que hablarle y a quién ya se le habló. Cada botón filtra la misma lista. */}
+      <div className="contacto-chips" role="group" aria-label="A quién hablarle">
+        {[
+          ['', 'Todos', null, 'Todos los leads'],
+          ['hablar_hoy', 'Hablarles hoy', cuentaHablarHoy, 'Nuevos sin contactar, los que volvieron a escribir, citas de hoy, atrasados y los que tocan hoy'],
+          ['sin_hablar', 'Sin hablar', cuentaSinHablar, 'Nadie del equipo les habló todavía'],
+          ['atrasados', 'Atrasados', cuentaAtrasados, 'Quedaste en escribirles y ya pasó la fecha'],
+          ['hablados_hoy', 'Hablados hoy', cuentaHabladosHoy, 'Alguien del equipo les habló hoy'],
+          ['hablados', 'Ya hablados', cuentaHablados, 'Ya les habló alguien (siguen abiertos)'],
+        ].map(([v, t, n, ayuda]) => (
+          <button key={v || 'todos'} type="button" title={ayuda} className={`contacto-chip ${v} ${filtroContacto === v ? 'activo' : ''}`} aria-pressed={filtroContacto === v} onClick={() => setFiltroContacto(v)}>
+            {t}{n != null && <span className="contacto-chip-n">{n}</span>}
+          </button>
         ))}
       </div>
 
@@ -307,41 +299,36 @@ export default function LeadsPage() {
           <Search size={16} />
           <input placeholder="Buscar nombre, teléfono o modelo..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <details className="filtros-mas">
-          <summary className="btn btn-secondary btn-sm"><SlidersHorizontal size={14} /> Filtros{filtrosActivos > 0 && <span className="filtros-mas-cuenta">{filtrosActivos}</span>}</summary>
-          <div className="filtros-mas-panel">
-            <select className="filter-select" value={filterEstado} onChange={e => setFilterEstado(e.target.value)}>
-              <option value="">Todos los estados</option>
-              {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select className="filter-select" value={filterOrigen} onChange={e => setFilterOrigen(e.target.value)}>
-              <option value="">Todo origen</option>
-              {Object.entries(ORIGEN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <select className="filter-select" value={filterDni} onChange={e => setFilterDni(e.target.value)}>
-              <option value="">Todo DNI</option>
-              {Object.entries(ESTADO_DNI_LABELS).map(([k, v]) => <option key={k} value={k}>DNI {v.toLowerCase()}</option>)}
-              <option value="sin_dni">Sin DNI</option>
-            </select>
-            <select className="filter-select" value={filterPrioridad} onChange={e => setFilterPrioridad(e.target.value)}>
-              <option value="">Toda prioridad</option>
-              {Object.entries(PRIORIDAD_LABELS).map(([k, v]) => <option key={k} value={k}>Prioridad {v.toLowerCase()}</option>)}
-            </select>
-            <select className="filter-select" value={filterBcra} onChange={e => setFilterBcra(e.target.value)}>
-              <option value="">Todo BCRA</option>
-              {Object.entries(BCRA_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            {isAdmin && (
-              <select className="filter-select" value={filterVendedor} onChange={e => setFilterVendedor(e.target.value)}>
-                <option value="">Todos los vendedores</option>
-                {vendedores.map(v => <option key={v.id} value={v.id}>{v.full_name}</option>)}
-              </select>
-            )}
-            <label className="filter-check"><input type="checkbox" checked={verDuplicados} onChange={e => setVerDuplicados(e.target.checked)} /> Ver duplicados</label>
-            {filtrosActivos > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={limpiarFiltros}>Sacar filtros</button>}
-          </div>
-        </details>
+        <select className="filter-select" value={filterEstado} onChange={e => setFilterEstado(e.target.value)}>
+          <option value="">Todos los estados</option>
+          {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className="filter-select" value={filterOrigen} onChange={e => setFilterOrigen(e.target.value)}>
+          <option value="">Todo origen</option>
+          {Object.entries(ORIGEN_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <select className="filter-select" value={filterDni} onChange={e => setFilterDni(e.target.value)}>
+          <option value="">Todo DNI</option>
+          {Object.entries(ESTADO_DNI_LABELS).map(([k, v]) => <option key={k} value={k}>DNI {v.toLowerCase()}</option>)}
+          <option value="sin_dni">Sin DNI</option>
+        </select>
+        <select className="filter-select" value={filterPrioridad} onChange={e => setFilterPrioridad(e.target.value)}>
+          <option value="">Toda prioridad</option>
+          {Object.entries(PRIORIDAD_LABELS).map(([k, v]) => <option key={k} value={k}>Prioridad {v.toLowerCase()}</option>)}
+        </select>
+        <select className="filter-select" value={filterBcra} onChange={e => setFilterBcra(e.target.value)}>
+          <option value="">Todo BCRA</option>
+          {Object.entries(BCRA_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        {isAdmin && (
+          <select className="filter-select" value={filterVendedor} onChange={e => setFilterVendedor(e.target.value)}>
+            <option value="">Todos los vendedores</option>
+            {vendedores.map(v => <option key={v.id} value={v.id}>{v.full_name}</option>)}
+          </select>
+        )}
+        <label className="filter-check"><input type="checkbox" checked={verDuplicados} onChange={e => setVerDuplicados(e.target.checked)} /> Ver duplicados</label>
         <select className="filter-select" value={orden} onChange={e => setOrden(e.target.value)} title="Orden de la lista">
+          <option value="urgente">Lo más urgente primero</option>
           <option value="actividad">Más recientes primero</option>
           <option value="puntaje">Más probables de comprar primero</option>
         </select>
@@ -383,13 +370,13 @@ export default function LeadsPage() {
               <thead>
                 <tr>
                   {isAdmin && <th style={{ width: 36 }}><input type="checkbox" checked={selected.length === filtered.length && filtered.length > 0} onChange={toggleSelectAll} /></th>}
-                  <th>Nombre</th><th>Contacto</th><th>Teléfono</th><th>Modelo</th><th>Origen</th><th>Estado</th><th>Presupuesto</th>
-                  {isAdmin && <th>Vendedor</th>}<th>Cita</th><th>Acciones</th>
+                  <th data-m="nombre">Nombre</th><th data-m="contacto">Contacto</th><th data-m="paso">Próximo paso</th><th data-m="tel">Teléfono</th><th data-m="modelo">Modelo</th><th data-m="origen">Origen</th><th data-m="estado">Estado</th><th data-m="presu">Presupuesto</th>
+                  {isAdmin && <th data-m="vend">Vendedor</th>}<th data-m="cita">Cita</th><th data-m="acc">Acciones</th>
                 </tr>
               </thead>
               <tbody>
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={isAdmin ? 12 : 9}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
+                  <tr><td colSpan={isAdmin ? 13 : 10}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
                 ) : filtered.map(l => (
                   <tr key={l.id} className={`clickable ${selected.includes(l.id) ? 'selected' : ''}`}>
                     {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={selected.includes(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
@@ -398,6 +385,7 @@ export default function LeadsPage() {
                       <span className="lead-etiquetas"><EtiquetasLead l={l} /></span>
                     </td>
                     <td data-m="contacto" onClick={() => navigate(`/leads/${l.id}`)}><EstadoContacto l={l} /></td>
+                    <td data-m="paso" onClick={() => navigate(`/leads/${l.id}`)}><ProximoPaso l={l} /></td>
                     <td data-m="tel" onClick={() => navigate(`/leads/${l.id}`)}>{l.telefono || '-'}</td>
                     <td data-m="modelo" onClick={() => navigate(`/leads/${l.id}`)}>{l.modelo_interes || '-'}</td>
                     <td data-m="origen" onClick={() => navigate(`/leads/${l.id}`)}>{ORIGEN_LABELS[l.origen] || l.origen}</td>
@@ -458,8 +446,6 @@ export default function LeadsPage() {
           })}
         </div>
       )}
-
-      </>}
 
       {/* MODAL */}
       {isModalOpen && (
@@ -555,6 +541,13 @@ function hace(fecha) {
   if (h < 24) return `hace ${h} h`
   const d = Math.round(h / 24)
   return `hace ${d} ${d === 1 ? 'día' : 'días'}`
+}
+
+// Qué hay que hacer con el lead y cuándo.
+function ProximoPaso({ l }) {
+  const p = proximoPaso(l)
+  if (!p.texto) return <span className="table-cell-secondary">-</span>
+  return <span className={`paso-pill ${p.tono}`}>{p.texto}</span>
 }
 
 // Se ve de un vistazo si alguien ya le habló y cuándo, o hace cuánto espera.

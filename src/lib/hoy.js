@@ -232,3 +232,49 @@ export function resultadoContacto(lead, tipo, datos = {}, ahora = new Date(), ve
   cambios.notas = [lead.notas, `[${marca}] CRM: ${nota}`].filter(Boolean).join('\n')
   return cambios
 }
+
+const fechaCorta = (t) => new Date(t).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+const horaCorta = (t) => new Date(t).toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour: '2-digit', minute: '2-digit', hour12: false })
+
+// Próximo paso de cada lead, para la columna de la lista: qué hay que hacer y cuándo.
+// tono: rojo (ya), naranja (hoy), ambar (atrasado / sin paso), violeta (cita), gris (más adelante o cerrado).
+// orden: menor = más urgente (para "Lo más urgente primero").
+export function proximoPaso(l, ahora = new Date()) {
+  const t = new Date(ahora).getTime()
+  const hoy0 = inicioDelDia(ahora)
+  const finHoy = hoy0 + DIA
+  if (!ABIERTOS.includes(l.estado)) return { clave: 'cerrado', texto: '', tono: 'gris', orden: 99 }
+  const cita = ms(l.fecha_agenda)
+  if (cita != null && cita >= hoy0 - 2 * DIA && cita < finHoy && !(ms(l.ultimo_contacto_at) >= hoy0)) {
+    return { clave: 'cita_hoy', texto: cita < t ? 'Cita: confirmar si vino' : `Cita hoy ${horaCorta(cita)}`, tono: 'violeta', orden: 0 }
+  }
+  if (sinContactar(l, ahora)) return { clave: 'escribir_ya', texto: 'Escribirle ya', tono: 'rojo', orden: 1 }
+  if (l.caliente_at && (!l.caliente_atendido_at || ms(l.caliente_atendido_at) < ms(l.caliente_at)) && t - ms(l.caliente_at) < 7 * DIA) {
+    return { clave: 'volvio', texto: 'Volvió a escribir', tono: 'rojo', orden: 2 }
+  }
+  if (cita != null && cita >= finHoy) return { clave: 'cita', texto: `Cita ${fechaCorta(cita)}`, tono: 'violeta', orden: 20 + cita / 1e13 }
+  if (!contactado(l)) return { clave: 'nunca', texto: 'Nunca se le habló', tono: 'ambar', orden: 6 }
+  const p = proximoEfectivo(l)
+  if (p == null) return { clave: 'sin_paso', texto: 'Sin próximo paso', tono: 'ambar', orden: 5 }
+  if (p < hoy0) {
+    const d = Math.max(1, Math.ceil((hoy0 - p) / DIA))
+    if (d > 30) return { clave: 'frio', texto: `Sin novedades hace ${d} días`, tono: 'gris', orden: 30 }
+    return { clave: 'atrasado', texto: `Atrasado ${d} ${d === 1 ? 'día' : 'días'}`, tono: 'ambar', orden: 3 + d / 1000 }
+  }
+  if (p < finHoy) return { clave: 'hoy', texto: 'Hablar hoy', tono: 'naranja', orden: 4 }
+  return { clave: 'despues', texto: `Hablar ${fechaCorta(p)}`, tono: 'gris', orden: 10 + p / 1e13 }
+}
+
+// "Hablarles hoy": citas de hoy, nuevos sin contactar, los que volvieron a escribir, atrasados de la última semana
+// y los que tocan hoy.
+export function hayQueHablarHoy(l, ahora = new Date()) {
+  const p = proximoPaso(l, ahora)
+  if (p.clave === 'atrasado') return p.orden < 3 + 8 / 1000
+  return ['cita_hoy', 'escribir_ya', 'volvio', 'hoy'].includes(p.clave)
+}
+
+// Alguien del equipo le habló hoy.
+export function habladoHoy(l, ahora = new Date()) {
+  const hoy0 = inicioDelDia(ahora)
+  return ms(l.ultimo_contacto_at) != null && ms(l.ultimo_contacto_at) >= hoy0
+}
