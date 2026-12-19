@@ -9,6 +9,21 @@ import m038 from '../../supabase/migrations/038_kyrios_multicuenta.sql?raw'
 import { crearManejador } from './core.js'
 import { sembrar, USUARIOS } from './semilla.js'
 
+// Panel de diagnóstico del modo demo (abajo a la derecha).
+const log = []
+function anotar(t) {
+  log.push(String(t).slice(0, 300)); if (log.length > 12) log.shift()
+  let el = document.getElementById('demo-diag')
+  if (!el) { el = document.createElement('pre'); el.id = 'demo-diag'; el.style.cssText = 'position:fixed;right:6px;bottom:6px;max-width:520px;max-height:40vh;overflow:auto;z-index:99999;background:#111;color:#0f0;font:11px monospace;padding:6px;opacity:.85;white-space:pre-wrap;pointer-events:none'; document.body?.appendChild(el) }
+  el.textContent = log.join('\n')
+}
+window.__demoAnotar = anotar
+window.addEventListener('error', (e) => anotar('ERR ' + e.message))
+window.addEventListener('unhandledrejection', (e) => anotar('REJ ' + (e.reason?.message || e.reason)))
+const ce = console.error.bind(console)
+console.error = (...a) => { anotar('CE ' + a.map((x) => x?.message || (typeof x === 'object' ? JSON.stringify(x) : x)).join(' ')); ce(...a) }
+anotar('demo: cargando módulo')
+
 let listo
 function base() {
   listo ??= (async () => {
@@ -23,6 +38,7 @@ function base() {
       await sembrar(db)
     }
     window.__demoDb = db
+    anotar('demo: base lista')
     return crearManejador(db, USUARIOS)
   })()
   return listo
@@ -33,8 +49,10 @@ async function fetchDemo(input, init = {}) {
   const headers = {}
   new Headers(init.headers || (typeof input === 'string' ? undefined : input.headers)).forEach((v, k) => { headers[k] = v })
   const body = init.body == null ? '' : typeof init.body === 'string' ? init.body : await new Response(init.body).text()
-  const manejar = await base()
+  let manejar
+  try { manejar = await base() } catch (e) { anotar('BASE ' + e.message); throw e }
   const r = await manejar({ method: (init.method || 'GET').toUpperCase(), url: url.pathname + url.search, headers, body })
+  if (r.status >= 400) anotar(`${r.status} ${url.pathname}${url.search.slice(0, 80)} ${r.body.slice(0, 160)}`)
   return new Response([204, 304].includes(r.status) ? null : r.body, { status: r.status, headers: r.headers })
 }
 
