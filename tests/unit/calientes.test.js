@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { ordenarCalientes, mensajeCaliente, linkCaliente } from '../../src/lib/calientes'
+import { describe as d2, it as it2, expect as ex2 } from 'vitest'
 
 const L = (o) => ({ nombre: 'diego', telefono: '3511234567', caliente_at: '2026-11-08T12:00:00Z', ...o })
 
@@ -61,5 +62,18 @@ describe('Listos con fecha y nombre', () => {
     expect(s.map((x) => [x.titulo, x.leads.map((l) => l.id).join('')])).toEqual([
       ['Hoy 30/11', 'h'], ['Ayer 29/11', 'ac'], ['Viernes 27/11', 'bd'],
     ])
+  })
+})
+
+d2('mensaje de seguimiento', () => {
+  it2('si ya le hablaron, retoma la charla con la moto y no se presenta de nuevo', () => {
+    const m = mensajeCaliente({ nombre: 'ana lópez', estado: 'contactado', ultimo_contacto_at: '2026-12-10T12:00:00Z', modelo_interes: 'Honda Wave S' }, 'Mauricio Barbosa')
+    ex2(m).toContain('¡Hola Ana!')
+    ex2(m).toContain('te escribo de nuevo')
+    ex2(m).toContain('la Honda Wave S')
+    ex2(m).not.toContain('financiada solo con tu DNI')
+  })
+  it2('con el DNI aprobado lo dice', () => {
+    ex2(mensajeCaliente({ nombre: 'Beto', estado: 'contactado', estado_dni: 'aprobado' }, '')).toContain('crédito ya está aprobado')
   })
 })

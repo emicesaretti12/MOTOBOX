@@ -30,7 +30,17 @@ function tiempo(l, clave) {
   if (clave === 'verificando') return [textoEntrada(fechaEntrada(l)), l.dni_actualizado_at && `DNI cargado ${hace(l.dni_actualizado_at)}`].filter(Boolean).join(' · ')
   if (clave === 'otra_opcion') return textoEntrada(fechaEntrada(l))
   const ultimo = l.ultimo_contacto_at || l.caliente_atendido_at
-  return ultimo ? `Último contacto ${hace(ultimo)}` : 'Sin contacto registrado'
+  const intentos = l.contacto_intentos > 0 ? `${l.contacto_intentos}° contacto` : ''
+  return [ultimo ? `Último contacto ${hace(ultimo)}` : 'Sin contacto registrado', intentos, ultimoResumen(l)].filter(Boolean).join(' · ')
+}
+
+// Lo último que se anotó del lead ("No contesta", "Le escribí"...), para retomar sin abrir la ficha.
+function ultimoResumen(l) {
+  const lineas = String(l.notas || '').split('\n').map((x) => x.trim()).filter(Boolean)
+  const ult = [...lineas].reverse().find((x) => /^\[[^\]]*\]\s*CRM:/.test(x))
+  if (!ult) return ''
+  const texto = ult.replace(/^\[[^\]]*\]\s*CRM:\s*/, '')
+  return `“${texto.length > 70 ? texto.slice(0, 70) + '…' : texto}”`
 }
 
 // Valor por defecto para los selectores de fecha: mañana a las 10:00 (hora del navegador).
@@ -125,7 +135,6 @@ export default function HoyPage() {
       let q = supabase.from('leads').select(CAMPOS)
         .in('estado', ['nuevo', 'contactado', 'en_negociacion'])
         .is('duplicado_de', null)
-        .or('prioridad.eq.alta,estado.eq.nuevo,forma_pago.in.(contado,tarjeta),estado_dni.eq.aprobado')
         .order('id')
       if (!isAdmin) q = q.eq('vendedor_asignado', profile.id)
       return q
