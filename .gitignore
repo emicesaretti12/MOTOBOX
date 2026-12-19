@@ -32,3 +32,6 @@ dist-ssr/
 Thumbs.db
 .harness/
 vite.harness.config.mjs
+
+# Archivos temporales de la CLI de Supabase
+supabase/.temp/
