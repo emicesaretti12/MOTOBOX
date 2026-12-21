@@ -7,6 +7,7 @@ import { Plus, Search, X, LayoutGrid, List, Download, Phone, MessageCircle, Tras
 import { ESTADO_DNI_LABELS, BCRA_LABELS, PRIORIDAD_LABELS, FORMA_PAGO_LABELS, detalleBcra, nivelPuntaje } from '../lib/verificacion'
 import { yaContactado, nombreVisible } from '../lib/calientes'
 import { useListaLeads } from '../lib/listaLeads'
+import { claveDia, etiquetaDia } from '../lib/dias'
 import { aInputLocal, citaParaGuardar } from '../lib/fechas'
 import { proximoPaso, hablarHoyPorPaso, habladoHoy, resultadoContacto, MOTIVOS_PERDIDO } from '../lib/hoy'
 import { linkCaliente } from '../lib/calientes'
@@ -44,7 +45,7 @@ export default function LeadsPage() {
   const leads = useMemo(() => listaLeads || [], [listaLeads])
   const loading = listaLeads === null
   // Lo que eligió el vendedor (filtros, orden, botón de arriba) queda recordado mientras use el CRM.
-  const recordado = useMemo(() => { try { return JSON.parse(sessionStorage.getItem('k-leads-vista') || '{}') } catch { return {} } }, [])
+  const recordado = useMemo(() => { try { return JSON.parse(sessionStorage.getItem('k-leads-vista-2') || '{}') } catch { return {} } }, [])
   const [viewMode, setViewMode] = useState(recordado.viewMode || 'table')
   const [params, setParams] = useSearchParams()
   const [venta, setVenta] = useState(null)
@@ -59,7 +60,8 @@ export default function LeadsPage() {
   const [filterDni, setFilterDni] = useState(recordado.dni || '')
   const [filterPrioridad, setFilterPrioridad] = useState(recordado.prioridad || '')
   const [filterBcra, setFilterBcra] = useState(recordado.bcra || '')
-  const [orden, setOrden] = useState(recordado.orden || 'urgente')
+  // Por defecto: lo más nuevo arriba, separado por día (lo que trajo la última campaña primero).
+  const [orden, setOrden] = useState(recordado.orden || 'nuevos')
   const [verDuplicados, setVerDuplicados] = useState(!!recordado.duplicados)
   // Filtros secundarios agrupados en un solo botón: cuántos están puestos y cómo sacarlos todos.
   const filtrosActivos = [filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra].filter(Boolean).length + (verDuplicados ? 1 : 0)
@@ -85,7 +87,7 @@ export default function LeadsPage() {
   }, [])
 
   useEffect(() => {
-    try { sessionStorage.setItem('k-leads-vista', JSON.stringify({ viewMode, estado: filterEstado, origen: filterOrigen, vendedor: filterVendedor, dni: filterDni, prioridad: filterPrioridad, bcra: filterBcra, orden, duplicados: verDuplicados, contacto: filtroContacto, search })) } catch { /* sin almacenamiento */ }
+    try { sessionStorage.setItem('k-leads-vista-2', JSON.stringify({ viewMode, estado: filterEstado, origen: filterOrigen, vendedor: filterVendedor, dni: filterDni, prioridad: filterPrioridad, bcra: filterBcra, orden, duplicados: verDuplicados, contacto: filtroContacto, search })) } catch { /* sin almacenamiento */ }
   }, [viewMode, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto, search])
 
   // El próximo paso de cada lead se calcula una sola vez por cambio (y cada minuto, porque depende de la hora).
@@ -115,6 +117,7 @@ export default function LeadsPage() {
     if (filtroContacto === 'hablados_hoy' && !habladoHoy(l)) return false
     return true
   }).sort((a, b) => orden === 'puntaje' ? (b.puntaje_compra ?? -1) - (a.puntaje_compra ?? -1)
+    : orden === 'nuevos' ? (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0)
     : orden === 'urgente' ? (pasoDe(a).orden - pasoDe(b).orden) || ((b.prioridad === 'alta') - (a.prioridad === 'alta'))
     : 0)
   }, [leads, pasos, busqueda, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
@@ -151,6 +154,21 @@ export default function LeadsPage() {
   const [mostrar, setMostrar] = useState(TANDA)
   useEffect(() => { setMostrar(TANDA) }, [busqueda, filterEstado, filterOrigen, filterVendedor, filterDni, filterPrioridad, filterBcra, orden, verDuplicados, filtroContacto])
   const visibles = useMemo(() => filtered.slice(0, mostrar), [filtered, mostrar])
+  // Separadores por día: cuántos entraron, cuántos de prioridad alta y cuántos siguen sin hablar.
+  const porDia = orden === 'nuevos'
+  const resumenDias = useMemo(() => {
+    const m = new Map()
+    if (!porDia) return m
+    for (const l of filtered) {
+      const k = claveDia(l.created_at)
+      const r = m.get(k) || { n: 0, alta: 0, sinHablar: 0 }
+      r.n++
+      if (l.prioridad === 'alta') r.alta++
+      if (!yaContactado(l) && ['nuevo', 'contactado', 'en_negociacion'].includes(l.estado)) r.sinHablar++
+      m.set(k, r)
+    }
+    return m
+  }, [filtered, porDia])
   const sensorMas = useRef(null)
   useEffect(() => {
     const el = sensorMas.current
@@ -380,8 +398,9 @@ export default function LeadsPage() {
         )}
         <label className="filter-check"><input type="checkbox" checked={verDuplicados} onChange={e => setVerDuplicados(e.target.checked)} /> Ver duplicados</label>
         <select className="filter-select" value={orden} onChange={e => setOrden(e.target.value)} title="Orden de la lista">
+          <option value="nuevos">Más nuevos primero (por día)</option>
           <option value="urgente">Lo más urgente primero</option>
-          <option value="actividad">Más recientes primero</option>
+          <option value="actividad">Últimos que escribieron primero</option>
           <option value="puntaje">Más probables de comprar primero</option>
         </select>
         <div className="view-toggle">
@@ -429,8 +448,18 @@ export default function LeadsPage() {
               <tbody>
                 {filtered.length === 0 ? (
                   <tr><td colSpan={isAdmin ? 13 : 11}><div className="empty-state"><p>No hay leads con estos filtros. Probá con otra búsqueda o sacá algún filtro.</p></div></td></tr>
-                ) : visibles.map(l => (
+                ) : visibles.map((l, i) => (
                   <Fragment key={l.id}>
+                  {porDia && (i === 0 || claveDia(visibles[i - 1].created_at) !== claveDia(l.created_at)) && (
+                    <tr className="fila-dia"><td colSpan={isAdmin ? 13 : 11}>
+                      <span className="fila-dia-titulo">{etiquetaDia(l.created_at)}</span>
+                      <span className="fila-dia-datos">
+                        {resumenDias.get(claveDia(l.created_at))?.n} {resumenDias.get(claveDia(l.created_at))?.n === 1 ? 'lead' : 'leads'}
+                        {resumenDias.get(claveDia(l.created_at))?.alta > 0 && <> · <b className="alta">{resumenDias.get(claveDia(l.created_at)).alta} prioridad alta</b></>}
+                        {resumenDias.get(claveDia(l.created_at))?.sinHablar > 0 && <> · {resumenDias.get(claveDia(l.created_at)).sinHablar} sin hablar</>}
+                      </span>
+                    </td></tr>
+                  )}
                   <tr className={`clickable ${seleccionados.has(l.id) ? 'selected' : ''} ${anotando === l.id ? 'anotando' : ''}`}>
                     {isAdmin && <td data-m="check" onClick={e => e.stopPropagation()}><input type="checkbox" checked={seleccionados.has(l.id)} onChange={() => toggleSelect(l.id)} /></td>}
                     <td data-m="nombre" className="table-cell-primary" onClick={() => navigate(`/leads/${l.id}`)}>

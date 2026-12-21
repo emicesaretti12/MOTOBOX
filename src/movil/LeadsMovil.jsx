@@ -9,7 +9,8 @@ import { LEAD_STATUS_LABELS, LEAD_ORIGEN_LABELS } from '../lib/constants'
 import { useLeads } from './datos'
 import { Pantalla, Avatar, Fila, Pastilla, Vacio, Esqueleto, Hoja, Campo } from './ui'
 import { proximoPaso, hayQueHablarHoy, habladoHoy } from '../lib/hoy'
-import { agruparPorFecha, buscar, cuandoCorto } from './formato'
+import { buscar, cuandoCorto } from './formato'
+import { agruparPorDia } from '../lib/dias'
 
 const FILTROS = [
   { valor: 'todos', texto: 'Todos', f: () => true },
@@ -41,9 +42,10 @@ export default function LeadsMovil() {
 
   const lista = useMemo(() => {
     const f = FILTROS.find((x) => x.valor === filtro)?.f ?? (() => true)
-    return (leads || []).filter((l) => f(l) && buscar(l, texto))
+    return (leads || []).filter((l) => f(l) && buscar(l, texto)).sort((a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0))
   }, [leads, filtro, texto])
-  const grupos = useMemo(() => agruparPorFecha(lista.slice(0, mostrar), 'created_at'), [lista, mostrar])
+  // Lo más nuevo arriba, un grupo por día (lo que trajo la última campaña primero).
+  const grupos = useMemo(() => agruparPorDia(lista.slice(0, mostrar), 'created_at'), [lista, mostrar])
 
   return (
     <Pantalla
@@ -67,8 +69,8 @@ export default function LeadsMovil() {
       {leads && lista.length === 0 && <Vacio icono={Users} titulo="Sin resultados" texto={texto ? 'Probá con otro nombre o número.' : 'No hay leads en este filtro.'} />}
 
       {grupos.map((g) => (
-        <section key={g.titulo} className="mv-seccion">
-          <div className="mv-seccion-titulo"><span>{g.titulo}</span></div>
+        <section key={g.clave} className="mv-seccion">
+          <div className="mv-seccion-titulo"><span>{g.titulo}</span><span>{g.items.length} {g.items.length === 1 ? 'lead' : 'leads'}{g.items.some((l) => l.prioridad === 'alta') ? ` · ${g.items.filter((l) => l.prioridad === 'alta').length} alta` : ''}</span></div>
           <div className="mv-grupo">
             {g.items.map((l) => (
               <Fila

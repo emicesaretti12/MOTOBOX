@@ -248,3 +248,13 @@
 .search-input-wrap input:focus + .atajo-buscar { display: none; }
 .kanban-mas { font-size: 0.78rem; color: var(--k-texto-2, #5A6782); padding: 8px 4px; text-align: center; }
 .search-input-wrap input { padding-right: 30px; }
+
+/* ---------- Leads: separador por día ---------- */
+.data-table tbody tr.fila-dia td {
+  position: sticky; top: var(--header-height, 52px); z-index: 1;
+  background: #EEF2F8; padding: 7px 14px; border-top: 1px solid var(--e-linea, #D8DEE8); border-bottom: 1px solid var(--e-linea, #D8DEE8);
+}
+.data-table tbody tr.fila-dia:hover td { background: #EEF2F8; }
+.fila-dia-titulo { font-weight: 700; font-size: 0.84rem; color: var(--k-texto, #0B1530); margin-right: 12px; }
+.fila-dia-datos { font-size: 0.78rem; color: var(--k-texto-2, #55627C); }
+.fila-dia-datos .alta { color: #C62828; font-weight: 700; }
