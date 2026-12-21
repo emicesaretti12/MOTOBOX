@@ -1,6 +1,8 @@
 # Agente Valen (SendPulse)
 
 Copia de los prompts y del recorrido de los flujos tal como quedaron en SendPulse el 12/11/2026.
+
+> Nuevo (19/12/2026): Valen también puede correr en código, fuera de SendPulse. Ver `valen-codigo.md`.
 Si se cambian en SendPulse, actualizar este archivo.
 
 ## Recorrido

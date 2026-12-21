@@ -43,6 +43,17 @@ async function equipo(db: any) {
   return equipoCache
 }
 
+// Interruptor de Valen en código (crm_config.valen_codigo_modo). Se lee como mucho una vez por minuto.
+let valenCache: { prendido: boolean; vence: number } | null = null
+// deno-lint-ignore no-explicit-any
+async function valenCodigoPrendido(db: any): Promise<boolean> {
+  if (valenCache && valenCache.vence > Date.now()) return valenCache.prendido
+  const { data } = await db.from('crm_config').select('valor').eq('cuenta_id', MOTOBOX).eq('clave', 'valen_codigo_modo').maybeSingle()
+  const modo = String(data?.valor ?? 'apagado')
+  valenCache = { prendido: modo === 'prueba' || modo === 'activo', vence: Date.now() + 60_000 }
+  return valenCache.prendido
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ ok: true }, 200) // SendPulse a veces prueba la URL con GET
 
@@ -76,6 +87,7 @@ Deno.serve(async (req) => {
   const creados = new Map<string, string>()
   const eq = await equipo(db)
   const respuestas: Promise<unknown>[] = []
+  const delEquipo = new Set<string>()
   for (const ev of eventosDelBody(body)) {
     const e = normalizar(ev)
     if (e.tipo === 'mensaje_entrante' && eq.telefono.length >= 8 && e.telefono && claveTelefono(e.telefono) === eq.telefono) {
@@ -86,14 +98,16 @@ Deno.serve(async (req) => {
           body: JSON.stringify({ accion: 'respuesta', texto: e.texto, crudo: JSON.stringify(ev.info ?? {}).slice(0, 5000), contact_id: e.contact_id }),
         }).catch((err) => console.error('No se pudo pasar la respuesta del vendedor', String(err))))
       }
+      if (e.contact_id) delEquipo.add(e.contact_id)
       filas.push({ ...e, lead_id: null, raw: ev })
       continue
     }
     // Un mensaje que mandó un vendedor desde el CRM ya quedó guardado (autor humano) por enviar-mensaje:
     // SendPulse lo vuelve a avisar como saliente y no hay que duplicarlo.
     if (e.tipo === 'mensaje_saliente' && e.contact_id && e.texto) {
+      // Lo mismo con lo que mandó Valen en código (valen-agente): ya lo guardó con autor agente.
       const { data: yaEsta } = await db.from('agente_eventos').select('id').eq('cuenta_id', MOTOBOX).eq('contact_id', e.contact_id)
-        .eq('autor', 'humano').eq('texto', e.texto).gte('created_at', new Date(Date.now() - 5 * 60000).toISOString()).limit(1)
+        .in('autor', ['humano', 'agente']).eq('texto', e.texto).gte('created_at', new Date(Date.now() - 5 * 60000).toISOString()).limit(1)
       if (yaEsta?.length) continue
     }
     let leadId: string | null = null
@@ -131,10 +145,24 @@ Deno.serve(async (req) => {
   else await enCurso
 
   if (filas.length) {
-    const { error } = await db.from('agente_eventos').insert(filas)
+    const { data: guardados, error } = await db.from('agente_eventos').insert(filas).select('id, tipo, canal, contact_id, telefono, nombre')
     if (error) {
       console.error('No se pudo guardar el evento', error.message)
       return json({ error: 'No se pudo guardar' }, 500)
+    }
+    // Valen en código: se le pasa el último mensaje de cada cliente (los del vendedor de los DNI no, no tienen lead).
+    if (await valenCodigoPrendido(db)) {
+      const ultimos = new Map<string, Record<string, unknown>>()
+      for (const g of guardados ?? []) {
+        if (g.tipo === 'mensaje_entrante' && g.contact_id && !delEquipo.has(g.contact_id)) ultimos.set(g.contact_id, g)
+      }
+      const avisos = Promise.all([...ultimos.values()].map((g) => fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/valen-agente?k=${encodeURIComponent(tokenCache!)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contact_id: g.contact_id, canal: g.canal, evento_id: g.id, telefono: g.telefono, nombre: g.nombre }),
+      }).catch((err) => console.error('No se pudo avisar a valen-agente', String(err)))))
+      if (runtime?.waitUntil) runtime.waitUntil(avisos)
+      else await avisos
     }
   }
   return json({ ok: true, guardados: filas.length }, 200)
