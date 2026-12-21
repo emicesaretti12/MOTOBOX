@@ -110,7 +110,7 @@
   /* ---------- Controles al tamaño de escritorio ---------- */
   .btn { height: 32px; border-radius: 8px; font-size: 0.82rem; }
   .btn-sm { height: 28px; }
-  .filter-select, .filter-date { height: 32px; border-radius: 8px; font-size: 0.82rem; border-color: var(--e-linea); }
+  .filter-select, .filter-date { height: 32px; padding-top: 0; padding-bottom: 0; line-height: 30px; border-radius: 8px; font-size: 0.82rem; border-color: var(--e-linea); }
   .search-input-wrap input { height: 32px; border-radius: 8px; font-size: 0.84rem; border-color: var(--e-linea); }
   .form-input { border-radius: 8px; border-color: var(--e-linea); }
   .btn:active:not(:disabled), .quick-action:active:not(:disabled) { transform: none; }
@@ -125,9 +125,9 @@
   .data-table tbody tr, .data-table tbody tr.clickable { transition: background-color 80ms ease; }
   .data-table tbody tr:hover, .data-table tbody tr.clickable:hover { background: var(--e-seleccion); }
   .data-table tbody tr.selected, .data-table tbody tr.selected:hover { background: rgba(31, 91, 255, 0.12); }
-  .data-table .table-actions { opacity: 0; transition: opacity 100ms ease; }
+  /* Acciones siempre a la vista (más suaves) y fuertes al pasar el mouse: una columna vacía parecía rota */
+  .data-table .table-actions { opacity: 0.7; transition: opacity 100ms ease; }
   .data-table tbody tr:hover .table-actions, .data-table tbody tr:focus-within .table-actions { opacity: 1; }
-  @media (hover: none) { .data-table .table-actions { opacity: 1; } }
   .btn-icon { width: 28px; height: 28px; border-radius: 7px; }
 
   /* Leads: columnas secundarias se esconden cuando falta ancho, así la tabla nunca queda cortada */
@@ -251,10 +251,12 @@
 
 /* ---------- Leads: separador por día ---------- */
 .data-table tbody tr.fila-dia td {
-  position: sticky; top: var(--header-height, 52px); z-index: 1;
   background: #EEF2F8; padding: 7px 14px; border-top: 1px solid var(--e-linea, #D8DEE8); border-bottom: 1px solid var(--e-linea, #D8DEE8);
 }
 .data-table tbody tr.fila-dia:hover td { background: #EEF2F8; }
 .fila-dia-titulo { font-weight: 700; font-size: 0.84rem; color: var(--k-texto, #0B1530); margin-right: 12px; }
 .fila-dia-datos { font-size: 0.78rem; color: var(--k-texto-2, #55627C); }
-.fila-dia-datos .alta { color: #C62828; font-weight: 700; }
+.fila-dia-datos .dia-alta { color: #C62828; font-weight: 700; }
+
+.leads-tabla td[data-m="vend"], .leads-tabla td[data-m="contacto"], .leads-tabla td[data-m="paso"] { white-space: nowrap; }
+.leads-tabla td[data-m="estado"] .estado-rapido { min-width: 118px; }

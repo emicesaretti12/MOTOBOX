@@ -415,7 +415,7 @@ export default function AltaPage() {
   // Cuenta ya en marcha: el admin entró desde "Conexiones", no está empezando de cero.
   const activa = cuenta?.estado === 'activa'
   return (
-    <div className="alta">
+    <div className="alta-pagina">
       <aside className="alta-lado">
         <div className="alta-marca"><LogoIcono tam={32} /><span>kyrios</span></div>
         <div className="alta-lado-cuerpo">

@@ -455,7 +455,7 @@ export default function LeadsPage() {
                       <span className="fila-dia-titulo">{etiquetaDia(l.created_at)}</span>
                       <span className="fila-dia-datos">
                         {resumenDias.get(claveDia(l.created_at))?.n} {resumenDias.get(claveDia(l.created_at))?.n === 1 ? 'lead' : 'leads'}
-                        {resumenDias.get(claveDia(l.created_at))?.alta > 0 && <> · <b className="alta">{resumenDias.get(claveDia(l.created_at)).alta} prioridad alta</b></>}
+                        {resumenDias.get(claveDia(l.created_at))?.alta > 0 && <> · <b className="dia-alta">{resumenDias.get(claveDia(l.created_at)).alta} prioridad alta</b></>}
                         {resumenDias.get(claveDia(l.created_at))?.sinHablar > 0 && <> · {resumenDias.get(claveDia(l.created_at)).sinHablar} sin hablar</>}
                       </span>
                     </td></tr>
