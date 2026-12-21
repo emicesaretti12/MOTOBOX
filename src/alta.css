@@ -3,7 +3,7 @@
    Mismo lenguaje que kyrios.css: navy de noche a la izquierda, contenido claro y aireado.
    ===================================================================== */
 
-.alta {
+.alta-pagina {
   min-height: 100dvh; display: grid; grid-template-columns: 300px minmax(0, 1fr);
   background: linear-gradient(to right, var(--k-noche, #060E22) 300px, var(--k-fondo, #F4F6FA) 300px);
   color: var(--k-texto, #0B1530); font-family: var(--font, Inter, system-ui, sans-serif);
@@ -151,7 +151,7 @@
 
 /* ---------- Celular ---------- */
 @media (max-width: 860px) {
-  .alta { grid-template-columns: 1fr; background: var(--k-fondo, #F4F6FA); }
+  .alta-pagina { grid-template-columns: 1fr; background: var(--k-fondo, #F4F6FA); }
   .alta-lado { position: static; height: auto; flex-direction: row; align-items: center; justify-content: space-between; padding: 14px 16px; gap: 12px; }
   .alta-lado-cuerpo { display: none; }
   .alta-marca { font-size: 1.1rem; }
